@@ -117,3 +117,30 @@
 - [ ] Continue researching a documented, evidence-backed non-writing boot path; no bootloader unlock or temporary boot method is established.
 
 - 2027-01-01: TeamWin Android 9 source trace clarified fstab precedence: existing `/etc/twrp.fstab` is selected by TWRP. Factory GUI wipe exposure is not present in that entry. USB review found conditional MTP init hooks remain despite the TWRP MTP feature being excluded.
+
+
+## Static audit — init/service dependency pass (2027-01-01)
+
+### Init import and trigger flow
+- [x] Read the device-tree `recovery/root/init.rc`, `init.recovery.mt8168.rc`, `init.recovery.usb.rc`, and all three vold-decrypt service fragments.
+- [x] Confirmed `init.rc` imports `/init.recovery.${ro.hardware}.rc`; the device-specific file `init.recovery.mt8168.rc` exists in the ramdisk source tree. The actual value of `ro.hardware` at recovery init time still needs runtime confirmation.
+- [x] Confirmed the base init sequence mounts configfs and FunctionFS for ADB, then the MT8168 file sets `sys.usb.config=adb` and controller `11201000.usb`. The dedicated USB init file starts adbd on the ADB property path.
+- [x] Confirmed the MT8168 init file declares hwservicemanager, servicemanager, Gatekeeper 1.0 and Keymaster 3.0 service entries. Corresponding recovery `/sbin` service executables and keymaster/gatekeeper implementation libraries are present in the device-tree source.
+- [x] Confirmed vold-decrypt init fragments are present and imported. They define `sys_vold`, system/vendor service-manager and Keymaster service stanzas. This establishes configuration presence only; it does not prove that every referenced runtime library, vendor HAL dependency, permission or service registration succeeds.
+- [x] Confirmed `/factory` is not mounted by an explicit mount command in the shown device-specific init file. The Android-style fstab's `autoformat` token remains a separate unresolved concern described above.
+
+### Findings / disposition
+- The two imports previously identified as absent from the extracted ramdisk source list (`init.recovery.logd.rc` and `init.recovery.nano.rc`) are not referenced by any device-specific service stanza inspected here. They appear to be optional generic recovery integrations, but whether the Android 9 init parser merely logs and skips a missing import on this exact build has not been proven from the image's boot log. Keep this as a low-priority build/runtime verification item rather than claiming it is harmless.
+- The init tree contains extensive MTP configfs and property-handler paths, despite `TW_EXCLUDE_MTP := true`. The default property is ADB. Removing the MTP paths from both USB init files is not justified as a blind cleanup: those files also implement ADB and MTK USB gadget state transitions. No edit was made.
+- The recovery source tree contains the device-specific init fragments and service executables described above. The full transitive dependency closure of vendor HAL binaries/libraries and SELinux labels has not yet been established. Static file presence is not proof of runtime service health.
+- No source change or rebuild was made during this pass because no narrow, demonstrably safe change was identified.
+
+### Checklist update
+- [x] Inspect device-specific init imports and service declarations.
+- [x] Verify presence of the referenced MT8168 recovery service executables in the source tree.
+- [x] Trace the default ADB USB initialization path.
+- [ ] Confirm generic optional import handling from the exact Android 9 init implementation or boot log.
+- [ ] Resolve transitive vendor HAL/library dependencies and SELinux contexts for crypto services.
+- [ ] Establish a documented non-writing boot route; still not established.
+
+- 2027-01-01: Init/service dependency pass completed at source-tree level. No device test or flash was performed; no code change was warranted.
