@@ -182,3 +182,35 @@
 - [ ] Perform real-device checks only after a safe boot route is independently established.
 
 - 2027-01-01: CI build #10 succeeded. Workflow updated to ignore audit-only edits; crypto dependency closure and all device-side tests remain pending.
+
+## Static audit — Keymaster dependency closure (2027-01-01)
+
+### Latest repeat-build artifact
+- Run #10 completed successfully. The downloaded artifact contains a 16,777,216-byte recovery.img (exact 16 MiB).
+- SHA-256 of this run's image: 4311e34a0b692bf5d6a16b8bbc12b0a12cc9e337b18e1f7ca7e6ff5c64527857.
+- This is a separate build output from run #3; do not reuse run #3's image hash for this artifact.
+- No later Actions run was present at the time of this audit. Audit-only Markdown edits are excluded from the build workflow by paths-ignore.
+
+### Keymaster/Gatekeeper static dependency finding
+- TW_INCLUDE_CRYPTO := true is enabled in BoardConfig.mk.
+- The extracted ramdisk contains the Keymaster 3.0 and Gatekeeper 1.0 service executables and MT8168 vendor implementation libraries.
+- ELF DT_NEEDED inspection found that vendor/lib64/hw/android.hardware.keymaster@3.0-impl.so and vendor/lib64/libkeymaster3device.so require libpuresoftkeymasterdevice.so.
+- That library is not present anywhere in the extracted recovery ramdisk. The distinct libsoftkeymasterdevice.so is present, but it is not a substitute for the separately named libpuresoftkeymasterdevice.so.
+- Android 9's Keymaster build definitions list libpuresoftkeymasterdevice as a shared dependency of libkeymaster3device and the Keymaster 3.0 implementation. This corroborates the ELF dependency observation.
+- Because the build uses ALLOW_MISSING_DEPENDENCIES=true, successful CI compilation does not prove this runtime dependency closure is complete.
+- Disposition: probable Keymaster runtime dependency gap; actual load failure is not yet demonstrated. The system partition is not bundled as a populated /system/lib64 tree in the recovery ramdisk, so no in-ramdisk copy currently satisfies this dependency. Do not claim hardware Keymaster or /data decryption works.
+
+### System-vold fallback distinction
+- The generic imported init.recovery.vold_decrypt.rc declares sys_vold at /system/bin/vold and a vendor Keymaster service at /vendor/bin/hw/android.hardware.keymaster@3.0-service; those exact paths are not present in the extracted ramdisk.
+- The device-specific init instead declares Keymaster and Gatekeeper services using the existing /sbin/ executables.
+- The device BoardConfig.mk does not set TW_CRYPTO_USE_SYSTEM_VOLD; TeamWin documents this option as an explicit switch for the system-vold fallback. Therefore, the missing generic system-vold executable path is not currently evidence that the default native TWRP crypto path is broken. Keep the distinction explicit.
+- The generic system-vold service definitions are disabled/one-shot. Their presence in init files does not mean they are started automatically.
+
+### Next steps
+- [x] Inspect ELF dependencies for the Keymaster 3.0 and Gatekeeper 1.0 executables and vendor implementation libraries.
+- [x] Compare the required Keymaster shared libraries with files actually present in the extracted ramdisk.
+- [ ] Determine the smallest correct way to supply libpuresoftkeymasterdevice.so and its transitive dependencies without exceeding the 16 MiB recovery partition.
+- [ ] Recalculate image size before any rebuild; current image already occupies the full 16 MiB partition limit.
+- [ ] Only after the dependency closure is complete, evaluate runtime Keymaster registration and FDE decryption through a verified non-writing boot path.
+
+- 2027-01-01: Keymaster dependency audit identified an absent libpuresoftkeymasterdevice.so requirement in the current ramdisk. No code or image was changed; this is recorded as an unresolved likely crypto/HAL blocker pending a size-safe correction.
