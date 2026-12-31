@@ -92,3 +92,28 @@
 
 - 2027-01-01: CI build #3 succeeded; image structure, stock kernel hash, ramdisk extraction and MT8168-related FDT were confirmed.
 - 2027-01-01: Second static pass checked init service paths and ARM64 binaries; found two absent optional imports and a factory autoformat / wipe-exposure concern requiring resolution before device testing.
+
+
+## Static audit — fstab and USB control-flow trace (2027-01-01)
+
+### Fstab selection clarified
+- TeamWin Android 9 `twrp.cpp` explicitly selects `/etc/twrp.fstab` when that file exists; it falls back to `/etc/recovery.fstab` only when `twrp.fstab` is absent.
+- This ramdisk contains both files, so the TWRP `PartitionManager` processes `/etc/twrp.fstab`, not the Android-style `/etc/recovery.fstab`.
+- The `/factory` entry in the selected `twrp.fstab` has only `display=factory`; it has no `wipeingui`, `formattable`, or `wipeduringfactoryreset` flag. TeamWin Android 9 initializes wipe capability and GUI wipe availability to false and enables them only from explicit flags. Therefore, a TWRP GUI wipe/format action for `/factory` is **not enabled by this entry**.
+- Separately, the Android recovery support code's `roots.cpp` loads the default Android fstab through `fs_mgr_read_fstab_default()`. The checked TWRP startup path does not pass the `recovery.fstab` text into its own `PartitionManager`; however, the complete runtime interaction between Android fs_mgr and this build's init/recovery startup has not been demonstrated. The `autoformat` token in the Android-style file is therefore retained as a **residual, unproven concern**, not evidence of an automatic format during normal TWRP startup.
+- Practical disposition: keep `/factory` out of all device tests and do not mount, wipe, or format it. No code change is justified solely by the unproven token until the exact runtime path is established.
+
+### USB/MTP control-flow corrected
+- The MT8168 init file creates the configfs MTP function and contains property handlers for `mtp` and `mtp,adb`; the generic recovery USB init file also contains handlers for those properties.
+- The device tree sets `TW_EXCLUDE_MTP := true`, and the built recovery binary advertises that MTP support is not included. Thus, the TWRP MTP implementation is excluded, but the init scripts still contain configuration paths that could be triggered if `sys.usb.config` is changed to an MTP value.
+- It is inaccurate to call every remaining MTP init hook dormant solely because the initial USB configuration is ADB. The hooks are conditional, but remain present. This is a cleanup/robustness issue, not a demonstrated boot blocker. No device-side USB property switching should be attempted as part of the current audit.
+
+### Current next steps
+- [x] Trace TWRP's fstab selection in TeamWin Android 9 source.
+- [x] Confirm the selected `twrp.fstab` does not grant GUI wipe/format capability to `/factory`.
+- [x] Correct the MTP assessment to distinguish excluded TWRP MTP support from residual init property handlers.
+- [ ] Decide whether to remove the unsupported MTP init handlers and rebuild; only do so if the edit can be made narrowly and verified against the 16 MiB limit.
+- [ ] Finish init import/service and remaining ramdisk dependency audit.
+- [ ] Continue researching a documented, evidence-backed non-writing boot path; no bootloader unlock or temporary boot method is established.
+
+- 2027-01-01: TeamWin Android 9 source trace clarified fstab precedence: existing `/etc/twrp.fstab` is selected by TWRP. Factory GUI wipe exposure is not present in that entry. USB review found conditional MTP init hooks remain despite the TWRP MTP feature being excluded.
