@@ -124,3 +124,12 @@ PRODUCT_SOONG_NAMESPACES += \
 
 # Inherit vendor blobs
 #$(call inherit-product, vendor/sts/a05ba/a05ba-vendor.mk)
+
+
+# Recovery crypto: include the Android 9 pure-software Keymaster dependency.
+# The Keymaster 3.0 implementation and libkeymaster3device require this module.
+TARGET_RECOVERY_DEVICE_MODULES += \
+    libpuresoftkeymasterdevice
+
+TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += \
+    $(TARGET_OUT_SHARED_LIBRARIES)/libpuresoftkeymasterdevice.so
