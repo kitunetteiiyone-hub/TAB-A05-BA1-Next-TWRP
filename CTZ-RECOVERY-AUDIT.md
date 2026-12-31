@@ -230,3 +230,13 @@
   - [Run 53042456215](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456215)
 - The relay workflow is confirmed active. The scheduled first run is Monday 2027-01-04 at 03:17 JST (GitHub may delay scheduled starts). The first dispatch has not yet been tested end-to-end.
 - This automation only schedules/rebuilds the current recovery image. It does not autonomously resolve the outstanding Keymaster dependency gap or establish a safe bootloader path. Those still require reviewed code changes and evidence; no self-modifying AI loop has been enabled.
+
+
+## Keymaster dependency packaging attempt (2027-01-01)
+
+- Added `libpuresoftkeymasterdevice` to `TARGET_RECOVERY_DEVICE_MODULES` in `device.mk`.
+- Added `$(TARGET_OUT_SHARED_LIBRARIES)/libpuresoftkeymasterdevice.so` to `TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES`, following the established TWRP recovery packaging pattern.
+- Change commit: `4e49fda94a3e48c5a0a4f5dfac79a7daa46adca2`.
+- CI run: [53043190265](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53043190265), queued at the time of this update.
+- This is a packaging hypothesis, not yet a verified fix. After CI completes, inspect the actual ramdisk for the library and its complete ELF dependency closure, then check final image size against the 16 MiB partition limit.
+- No image has been flashed or booted. No tablet-side changes were made.
