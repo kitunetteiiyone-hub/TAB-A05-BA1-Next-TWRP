@@ -214,3 +214,19 @@
 - [ ] Only after the dependency closure is complete, evaluate runtime Keymaster registration and FDE decryption through a verified non-writing boot path.
 
 - 2027-01-01: Keymaster dependency audit identified an absent libpuresoftkeymasterdevice.so requirement in the current ramdisk. No code or image was changed; this is recorded as an unresolved likely crypto/HAL blocker pending a size-safe correction.
+
+## Scheduled CI automation setup (2027-01-01)
+
+- Added `.github/workflows/ctz-scheduled-build.yml` to the repository default branch (`yoko`). It runs weekly at Monday 03:17 JST and can also be manually dispatched from the Actions tab.
+- The relay uses the repository's `GITHUB_TOKEN` with `actions: write` to dispatch `.github/workflows/build.yml` against `work/ctz-0101000-twrp-safety`. The maintained build workflow on that branch already supports `workflow_dispatch`.
+- The relay does not access the tablet, flash partitions, unlock the bootloader, or alter device data. It only asks GitHub Actions to run the existing CI build.
+- The legacy `yoko` build workflow was given path exclusions for workflow-only maintenance commits so adding/updating the scheduler does not start that specific legacy build.
+- **Unexpected side effect:** the push to the default branch triggered six other pre-existing workflows in that branch. Their current jobs are on GitHub-hosted runners and, at the last check, were still in the initial cleanup stage; their listed steps build/sign images and upload artifacts, not write to the physical tablet. These were not part of the intended CTZ scheduler. No cancellation action is available through the connected GitHub tools in this session; inspect/cancel these runs from the repository Actions page if desired:
+  - [Run 53042456433](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456433)
+  - [Run 53042456315](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456315)
+  - [Run 53042456283](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456283)
+  - [Run 53042456257](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456257)
+  - [Run 53042456236](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456236)
+  - [Run 53042456215](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53042456215)
+- The relay workflow is confirmed active. The scheduled first run is Monday 2027-01-04 at 03:17 JST (GitHub may delay scheduled starts). The first dispatch has not yet been tested end-to-end.
+- This automation only schedules/rebuilds the current recovery image. It does not autonomously resolve the outstanding Keymaster dependency gap or establish a safe bootloader path. Those still require reviewed code changes and evidence; no self-modifying AI loop has been enabled.
