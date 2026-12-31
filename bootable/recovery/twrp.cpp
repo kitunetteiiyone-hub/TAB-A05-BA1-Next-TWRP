@@ -290,26 +290,20 @@ int main(int argc, char **argv) {
 			}
 		}
 		printf("\n");
-    PartitionManager.Mount_By_Path("/data", true); 
-    TWPartition* data = PartitionManager.Find_Partition_By_Path("/data"); 
-    if (data && !data->Is_Mounted()) { 
-        gui_print("Boot-time /data mount failed (Invalid argument). Forcing format...\n"); 
-        PartitionManager.Format_Data(); 
-        PartitionManager.Wipe_By_Path("/data"); 
-        PartitionManager.Mount_By_Path("/data", true); 
+    PartitionManager.Mount_By_Path("/data", true);
+    TWPartition* data = PartitionManager.Find_Partition_By_Path("/data");
+    if (data && !data->Is_Mounted()) {
+        gui_print("Boot-time /data mount failed; leaving /data unchanged.\n");
     }
 	}
 
 	if (crash_counter == 0) {
 		property_list(Print_Prop, NULL);
 		printf("\n");
-    PartitionManager.Mount_By_Path("/data", true); 
-    TWPartition* data = PartitionManager.Find_Partition_By_Path("/data"); 
-    if (data && !data->Is_Mounted()) { 
-        gui_print("Boot-time /data mount failed (Invalid argument). Forcing format...\n"); 
-        PartitionManager.Format_Data(); 
-        PartitionManager.Wipe_By_Path("/data"); 
-        PartitionManager.Mount_By_Path("/data", true); 
+    PartitionManager.Mount_By_Path("/data", true);
+    TWPartition* data = PartitionManager.Find_Partition_By_Path("/data");
+    if (data && !data->Is_Mounted()) {
+        gui_print("Boot-time /data mount failed; leaving /data unchanged.\n");
     }
 	} else {
 		printf("twrp.crash_counter=%d\n", crash_counter);

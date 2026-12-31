@@ -99,7 +99,6 @@ BOARD_KERNEL_BASE := 0x40078000
 BOARD_KERNEL_CMDLINE += "bootopt=64S3,32N2,64N2"
 BOARD_KERNEL_CMDLINE += "androidboot.selinux=permissive"
 BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.avb_version=1.1"
-BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.device_state=unlocked"
 BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.invalidate_on_error=no"
 BOARD_KERNEL_CMDLINE += "androidboot.veritymode=ignore_corruption"
 BOARD_KERNEL_CMDLINE += "androidboot.dtbo_idx=0"
@@ -160,8 +159,8 @@ BOARD_VNDK_RUNTIME_DISABLE := true
 BOARD_RAMDISK_USE_LZMA := true
 
 # OS
-PLATFORM_SECURITY_PATCH := 2021-06-05
-VENDOR_SECURITY_PATCH := 2021-06-05
+PLATFORM_SECURITY_PATCH := 2021-11-05
+VENDOR_SECURITY_PATCH := 2021-11-05
 PLATFORM_VERSION := 9.0.0
 BOARD_OS_VERSION := 9.0.0
 RECOVERY_SDCARD_ON_DATA := true
