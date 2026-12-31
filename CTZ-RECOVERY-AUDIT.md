@@ -73,6 +73,21 @@
 - Do not reuse old destructive Format/Wipe or F2FS-changing branches.
 - Do not describe TWRP as working on-device, or claim root access, until demonstrated by actual tests.
 
+## Static audit — source-code cross-check (2027-01-01)
+
+### Factory wipe visibility: previous concern narrowed
+- Compared the device's `recovery/root/etc/twrp.fstab` entry for `/factory` with TeamWin's Android 9 `partition.cpp` flag handling.
+- In the referenced TWRP source, `Wipe_Available_in_GUI` initializes to false. It is enabled by the `wipeingui` / `formattable` flag when true; the `factory` entry has neither flag. Therefore, the earlier wording that the missing `wipeingui=0` itself exposed a GUI wipe action was too strong and is corrected: **GUI wipe exposure is not demonstrated by this entry**.
+- The Android-style `recovery.fstab` still contains `wait,check,autoformat` for `/factory`. The exact interaction between this file, the TWRP-specific fstab, and recovery init/fs_mgr on this build has not yet been established. Keep it as an unresolved boot/mount-time formatting concern, not a confirmed formatting action.
+- Source used for the flag-semantics cross-check: TeamWin Android 9 `bootable/recovery/partition.cpp` (public source).
+
+### Additional USB observation
+- The MT8168 init file sets the initial USB configuration to `adb`; MTP property handlers remain present but are conditional. The TWRP build's MTP exclusion marker is present. This supports the conclusion that the remaining MTP lines are dormant under the default configuration, but does not prove every possible USB property transition is disabled.
+
+### Next investigation
+- Trace which fstab is loaded by the exact TeamWin Android 9 recovery build and whether the Android `autoformat` token is interpreted by any active recovery component.
+- Until that is resolved, do not test factory mounting or formatting on the device.
+
 ## Update log
 
 - 2027-01-01: CI build #3 succeeded; image structure, stock kernel hash, ramdisk extraction and MT8168-related FDT were confirmed.
