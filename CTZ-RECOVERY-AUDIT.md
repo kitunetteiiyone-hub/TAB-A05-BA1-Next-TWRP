@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status:** CI build succeeded and first static image inspection is complete. The image is structurally readable and contains the expected stock kernel plus an MT8168 device tree. No real-device boot, flash, root, or data-decryption test has been performed.
+> **Current status:** CI build succeeded. The first two static inspection passes have found no confirmed boot-stopping defect, but several configuration risks remain. No real-device boot, flash, root, or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -22,7 +22,7 @@
 - SHA-256: `5e9dae8059edc8e995e3fde9eed384286e780707be4313444ee3d76500c168f7`
 - Android boot image magic `ANDROID!` confirmed.
 
-## Static audit — first pass (2027-01-01)
+## Static audit — first two passes (2027-01-01)
 
 ### Confirmed
 - [x] Boot image header is readable; page size is 2048 bytes.
@@ -32,12 +32,16 @@
 - [x] `etc/twrp.fstab` maps /data to the userdata by-name path and declares `encryptable=` pointing to the metadata by-name path. This is a configuration declaration, not proof that decryption works.
 - [x] The recovery binary contains the `TW_EXCLUDE_MTP := true` marker and the user-facing `no_mtp=MTP support not included` string. No MTP-named executable or file was found in the extracted ramdisk.
 - [x] Build log explicitly reports that the device tree uses a prebuilt kernel binary rather than building kernel source.
+- [x] The core recovery and ADB executables are ARM64 ELF files; their expected ramdisk paths exist.
+- [x] The main recovery service points to `/sbin/recovery`, which is present in the ramdisk.
 
-### Findings / open questions
-- MTP-related triggers and configfs setup remain in `init.recovery.usb.rc` and `init.recovery.mt8168.rc`. The normal USB default is set to `adb`; the MTP branches appear conditional/dormant unless `sys.usb.config` is changed to an MTP mode. This is residue to clean up or validate, not by itself proof of a boot failure.
-- The image is exactly 16 MiB, so it has no spare partition capacity even though the meaningful image payload ends before the final padding. Any future additions must be size-checked.
-- The DTB is present and identifies MT8168-related compatibles, but full board-specific DTBO/overlay matching and runtime hardware operation remain unverified.
-- The kernel is the known stock prebuilt binary, not a newly built kernel. This is useful for compatibility, but means kernel changes are outside this build.
+### Findings requiring resolution
+- **Missing optional init imports:** `init.rc` imports `/init.recovery.logd.rc` and `/init.recovery.nano.rc`, but neither file is present in the extracted ramdisk. This may only disable optional logging/editor services, but it needs confirmation against the Android 9 init behavior and build configuration.
+- **Factory partition protection:** `etc/recovery.fstab` contains a `factory` ext4 entry with the `autoformat` option. Separately, `etc/twrp.fstab` exposes `/factory` with `display=factory` and does not explicitly set `wipeingui=0`. It is not yet proven which path is used by each recovery component, so this is a **potential data-loss hazard**, not a confirmed formatting event. Before any real-device test, confirm fstab precedence and disable automatic formatting / GUI wiping for factory if applicable.
+- **MTP residue:** MTP-related triggers and configfs setup remain in `init.recovery.usb.rc` and `init.recovery.mt8168.rc`. The normal USB default is set to `adb`; the MTP branches are conditional. This is residue to clean up or validate, not by itself proof of a boot failure.
+- **Partition capacity:** the image is exactly 16 MiB, equal to the reported partition limit. It has no spare partition capacity. Any future additions must be size-checked.
+- **DTB/DTBO:** the DTB is present and identifies MT8168-related compatibles, but full board-specific DTBO/overlay matching and runtime hardware operation remain unverified.
+- **Kernel:** the image uses the known stock prebuilt kernel, not a newly built kernel. This is useful for compatibility, but kernel changes are outside this build.
 
 ## Checklist
 
@@ -48,9 +52,11 @@
 - [x] Inspect boot image layout and extract ramdisk
 - [x] Confirm embedded kernel hash matches the previously recorded stock kernel
 - [x] Confirm appended MT8168-related FDT/DTB is structurally valid
-- [x] Inspect TWRP fstab and MTP exclusion markers
+- [x] Inspect TWRP fstab, MTP exclusion markers, core executable architecture and service paths
 
 ### Pending
+- [ ] Resolve factory partition autoformat / wipe exposure before any device test
+- [ ] Confirm missing init imports are harmless or correct the imports
 - [ ] Audit remaining ramdisk init services, permissions, SELinux contexts and required binaries
 - [ ] Decide whether to remove or retain dormant MTP init hooks, then rebuild only if justified
 - [ ] Complete device-tree / DTBO compatibility cross-check
@@ -69,4 +75,5 @@
 
 ## Update log
 
-- 2027-01-01: CI build #3 succeeded; first static audit confirmed boot image layout, stock kernel hash, ramdisk extraction, MT8168-related FDT and fstab declarations. Remaining MTP init hooks and full DTBO/runtime checks are open.
+- 2027-01-01: CI build #3 succeeded; image structure, stock kernel hash, ramdisk extraction and MT8168-related FDT were confirmed.
+- 2027-01-01: Second static pass checked init service paths and ARM64 binaries; found two absent optional imports and a factory autoformat / wipe-exposure concern requiring resolution before device testing.
