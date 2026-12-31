@@ -144,3 +144,13 @@
 - [ ] Establish a documented non-writing boot route; still not established.
 
 - 2027-01-01: Init/service dependency pass completed at source-tree level. No device test or flash was performed; no code change was warranted.
+
+
+## Bootloader path research checkpoint (2027-01-01)
+
+- Public community material exists for this exact device family describing a bootloader-unlock route. It is not a non-writing or temporary-boot route: it involves changing security-related device state, and the documented unlock stage is data-erasing. The public material also does not establish that the route is compatible with this tablet's exact installed build (01.01.000) and present factory state.
+- Therefore this route is recorded only as a research lead, **not** as an approved procedure. No exploit, FRP change, unlock command, factory image, or partition write was executed or prepared.
+- The currently observed bootloader state remains `unlocked: no`, `secure: yes`. Until a version-matched, independently verified recovery path and rollback plan exist, the TWRP image remains build-validated only.
+- This research does not change the earlier conclusion: no safe non-writing boot path has been established.
+
+- 2027-01-01: Bootloader research found community claims specific to the CTZ family, but no verified non-writing path. Classified as destructive/security-state-changing and left unexecuted.
