@@ -154,3 +154,31 @@
 - This research does not change the earlier conclusion: no safe non-writing boot path has been established.
 
 - 2027-01-01: Bootloader research found community claims specific to the CTZ family, but no verified non-writing path. Classified as destructive/security-state-changing and left unexecuted.
+
+
+## Static audit — latest CI artifact and build configuration (2027-01-01)
+
+### CI build #10
+- [GitHub Actions run #53032580421](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53032580421) completed successfully.
+- All build, image-validation, and artifact-upload steps succeeded.
+- Artifact: `CTZ-TWRP-recovery-528fdf276b74b098428c785f45f6d97181771d28` (artifact ID `18357763765`); archive size 16,673,336 bytes; not expired at the time of inspection.
+- This is a successful repeat build of the same device tree. It is not an on-device boot test and does not establish bootloader unlock, root, or data decryption.
+
+### Build workflow maintenance
+- The workflow previously ran on every push to the work branch, including audit-only Markdown edits.
+- Added a `paths-ignore` rule for `CTZ-RECOVERY-AUDIT.md` so future audit documentation updates do not unnecessarily trigger full Android source sync and recovery builds.
+- The workflow file change itself may trigger one validation build; subsequent audit-only commits should not.
+
+### Configuration review notes
+- `BoardConfig.mk` enables `TW_INCLUDE_CRYPTO := true` and uses `BOARD_VNDK_VERSION := current`, while `ALLOW_MISSING_DEPENDENCIES := true` is set for the minimal-manifest build. A successful link/build therefore cannot be treated as proof that every vendor crypto/keymaster dependency is present or loadable on the tablet.
+- The recovery init tree includes Keymaster 3.0 and Gatekeeper 1.0 service declarations. Their presence is not proof of successful HAL registration, vendor library compatibility, or FDE password handling.
+- The next crypto audit must establish the exact executable-to-library dependency closure for the recovery Keymaster/Gatekeeper services and identify any unresolved vendor-only libraries. Do not infer decryption support from the `TW_INCLUDE_CRYPTO` build flag alone.
+
+### Checklist update
+- [x] Record successful repeat CI build and artifact metadata.
+- [x] Prevent audit-only Markdown updates from triggering expensive rebuilds.
+- [ ] Complete crypto/HAL executable and shared-library dependency closure.
+- [ ] Establish a version-matched, documented non-writing boot path.
+- [ ] Perform real-device checks only after a safe boot route is independently established.
+
+- 2027-01-01: CI build #10 succeeded. Workflow updated to ignore audit-only edits; crypto dependency closure and all device-side tests remain pending.
