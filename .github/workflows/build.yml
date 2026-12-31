@@ -5,6 +5,8 @@ on:
     branches:
       - yoko
       - work/ctz-0101000-twrp-safety
+    paths-ignore:
+      - 'CTZ-RECOVERY-AUDIT.md'
   workflow_dispatch:
 
 permissions:
