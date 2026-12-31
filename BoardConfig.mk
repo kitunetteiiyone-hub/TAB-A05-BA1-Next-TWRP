@@ -167,6 +167,9 @@ RECOVERY_SDCARD_ON_DATA := true
 TW_INCLUDE_CRYPTO := true
 
 # TWRP Configuration
+# Trim optional USB MTP support to fit the 16 MiB recovery partition.
+# ADB remains available for file transfer and diagnostics.
+TW_EXCLUDE_MTP := true
 TW_THEME := landscape_hdpi
 TW_ROTATION := 270
 TW_EXTRA_LANGUAGES := false
