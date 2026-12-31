@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - yoko
+    # Keep workflow-only maintenance commits from starting this legacy build.
+    paths-ignore:
+      - '.github/workflows/build.yml'
+      - '.github/workflows/ctz-scheduled-build.yml'
 
 env:
   MANIFEST_URL: 'https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omni'
