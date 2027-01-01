@@ -863,3 +863,33 @@ A subsequent normal-Android ADB session confirmed the following without changing
 - The DchaService APK still exists at `/system/product/priv-app/DchaService/DchaService.apk` (78,327 bytes), even though it has been removed for user 0.
 
 These observations confirm the normal Android-side package state and security properties only. They do not establish a writable system/product mount, root access, a bootloader-unlock route, a safe temporary recovery boot path, or permission to write any partition. Do not attempt recovery flashing or system/product modification based on this checkpoint.
+
+
+## Complete read-only mount topology checkpoint (2027-01-02)
+
+A complete, unfiltered `/proc/mounts` inspection and path/capacity checks were performed in the normal Android session. No mount, remount, write, package mutation, or partition operation was performed by these commands.
+
+### Confirmed layout
+
+- The root filesystem is mounted as `/dev/root` at `/`, filesystem type `ext4`, with mount option `ro`.
+- `df -h / /system /system/product` reports the same filesystem device (`/dev/root`), the same displayed capacity (1.2G), and the same usage figures for all three paths. This confirms that `/system` and `/system/product` are directories inside the root filesystem, not separate mounted filesystems.
+- `readlink -f` returned `/system`, `/system/product`, and `/system/product/priv-app` unchanged. These paths are not symlink redirects in the observed namespace.
+- `/vendor` is a separate `ext4` filesystem on `/dev/block/dm-1`, mounted `ro`; `df` reports 381M total, 273M used, approximately 100M available.
+- `/system/product/priv-app/DchaService/DchaService.apk` remains present, 78,327 bytes.
+- The filename search for `*benesse*.apk` returned no matches. This is only a filename-based result and does **not** prove no Benesse package APK remains: for example, the known DchaService APK has no "benesse" substring in its filename.
+- The mount table also shows Android itself has `/factory` mounted read-write at the time of observation. This was not initiated by the investigation. Do not manually mount, remount, wipe, format, or otherwise test `/factory`.
+
+### Interpretation and remaining uncertainty
+
+- Together with `ro.build.system_root_image=true`, the root-at-`/` layout is consistent with system-as-root. `/system/product` resides inside the root filesystem, and there is no separate product mount in the observed mount table.
+- The underlying block-device / device-mapper chain behind `/dev/root` has **not** yet been identified. The by-name `system` link previously resolved to `/dev/block/mmcblk0p28`, but the evidence collected so far does not prove whether `/dev/root` directly aliases that partition or is backed by a dm-verity mapping. Do not equate the two until the device-mapper slave mapping is inspected.
+- The root filesystem is mounted read-only and the ADB shell remains UID 2000 with no root. There is no demonstrated route to modify the filesystem from the current session.
+- The absence of a separate product mount means physical deletion of product APKs, if ever technically possible, would be a modification of the system-root image/filesystem rather than a standalone product partition operation. No modification is proposed or authorized at this stage.
+
+### Next read-only evidence
+
+- Resolve `/dev/root` with `ls -l` and `readlink -f`.
+- Inspect the names and slave devices of any `/dev/block/dm-*` mappings, especially the mapping backing `/`.
+- Inspect `/proc/cmdline` and relevant read-only block sysfs metadata, if accessible.
+- Use Package Manager's `pm list packages -u -f` output to enumerate packages known to the system even when removed for user 0, and match their APK paths. A separate APK-directory inventory can supplement this.
+- Preserve the current locked/green state, Dhizuku Device Owner, Launcher3 default HOME, and all existing backups. No boot/recovery/system/data/vbmeta writes.
