@@ -452,6 +452,7 @@ def parse_fdt_properties(data):
     props = {}
     stack = []
     seen_nodes = set()
+    root_seen = False
     pos = 0
     ended = False
     while pos + 4 <= len(structure):
@@ -462,6 +463,12 @@ def parse_fdt_properties(data):
             if end < 0:
                 raise ValueError("unterminated FDT node name")
             node_name = structure[pos:end].decode("utf-8", "replace")
+            if not stack:
+                if root_seen:
+                    raise ValueError("multiple FDT root nodes")
+                if node_name:
+                    raise ValueError("FDT root node name must be empty")
+                root_seen = True
             stack.append(node_name)
             node_path = "/" + "/".join(part for part in stack if part)
             if node_path in seen_nodes:
@@ -473,6 +480,8 @@ def parse_fdt_properties(data):
                 raise ValueError("unbalanced FDT end-node token")
             stack.pop()
         elif token == 3:  # FDT_PROP
+            if not stack:
+                raise ValueError("FDT property outside root node")
             if pos + 8 > len(structure):
                 raise ValueError("truncated FDT property header")
             length, nameoff = struct.unpack_from(">II", structure, pos)
@@ -499,7 +508,7 @@ def parse_fdt_properties(data):
             break
         else:
             raise ValueError(f"unknown FDT structure token {token}")
-    if not ended or stack:
+    if not ended or stack or not root_seen:
         raise ValueError("incomplete FDT structure")
     return total_size, props
 
