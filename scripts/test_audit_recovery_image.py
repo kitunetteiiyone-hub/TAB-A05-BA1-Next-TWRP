@@ -531,6 +531,39 @@ def fdt_node_property(value=b"demo\0"):
     return structure
 
 
+class AndroidBootHeaderTests(unittest.TestCase):
+    def make_image(self, length=4100):
+        blob = bytearray(length)
+        blob[:8] = b"ANDROID!"
+        struct.pack_into("<I", blob, 8, 1)
+        struct.pack_into("<I", blob, 16, 4)
+        struct.pack_into("<I", blob, 36, 2048)
+        return bytes(blob)
+
+    def test_valid_header_returns_segment_bounds(self):
+        result = parse_android_boot_header(self.make_image())
+        self.assertEqual(result, (1, 4, 2048, 4096, 4100))
+
+    def test_truncated_header_rejected(self):
+        with self.assertRaisesRegex(ValueError, "truncated Android boot image header"):
+            parse_android_boot_header(b"ANDROID!")
+
+    def test_invalid_magic_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Android boot image magic"):
+            parse_android_boot_header(b"NOTBOOT!" + self.make_image()[8:])
+
+    def test_unexpected_page_size_rejected(self):
+        blob = bytearray(self.make_image())
+        struct.pack_into("<I", blob, 36, 4096)
+        with self.assertRaisesRegex(ValueError, "unexpected page size 4096"):
+            parse_android_boot_header(bytes(blob))
+
+    def test_ramdisk_out_of_bounds_rejected(self):
+        blob = bytearray(self.make_image(4099))
+        with self.assertRaisesRegex(ValueError, "ramdisk segment exceeds image bounds"):
+            parse_android_boot_header(bytes(blob))
+
+
 class FdtParserTests(unittest.TestCase):
     def test_valid_fdt_property(self):
         blob = make_fdt(fdt_node_property())
