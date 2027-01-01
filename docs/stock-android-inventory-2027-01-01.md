@@ -122,10 +122,12 @@ The decimal USB IDs convert to VID:PID `0E8D:2008`. Debian's Android USB rules c
 
 Earlier device inventory (2027-01-01 23:43 JST) recorded `global.adb_enabled=1`; that value is a snapshot from an earlier session and does not prove the ADB USB interface is currently being exposed. No changes to tablet settings were performed during this USB check.
 
+Known access limitation: the user previously attempted to open Developer Options but encountered a password prompt and could not proceed. Treat the current Developer Options USB debugging state as unknown/inaccessible; do not ask the user to reopen that screen or attempt to bypass its password gate.
+
 Next safe checks:
-- Inspect the full IORegistry subtree for TAB-A05-BA1 to determine which USB interfaces macOS sees.
-- Check the tablet's ordinary USB notification and Developer Options UI to see whether USB debugging remains enabled and which USB mode is active.
-- Do not install drivers on macOS or modify device USB configuration based only on the generic VID/PID rule; first confirm the interface descriptors and tablet UI state.
+- Inspect the full IORegistry subtree and USB interface descriptors for TAB-A05-BA1 from macOS.
+- If a normal USB notification is visible without entering protected settings, record its displayed USB mode; do not change it unless the device offers an ordinary supported option and the user understands the impact.
+- Do not install drivers on macOS or modify device USB configuration based only on the generic VID/PID rule; first confirm the interface descriptors.
 
 ## Web and files
 
