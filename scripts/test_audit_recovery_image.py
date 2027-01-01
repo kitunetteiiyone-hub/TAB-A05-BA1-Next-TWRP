@@ -667,7 +667,7 @@ class DtboLinkValidationTests(unittest.TestCase):
             "novatek,NVT-ts",
         )
         overlay = {("/__fixups__", "lcd0"): b"/fragment@0:target:0"}
-        overlay[("/panel", "compatible")] = b"\\0".join(x.encode() for x in required) + b"\\0"
+        overlay[("/panel", "compatible")] = b"\0".join(x.encode() for x in required) + b"\0"
         self.assertEqual(validate_dtbo_links(base, overlay), (1, 1))
 
     def test_unresolved_fixup_is_rejected(self):
@@ -679,7 +679,7 @@ class DtboLinkValidationTests(unittest.TestCase):
     def test_missing_compatible_is_rejected(self):
         base = {("/__symbols__", "lcd0"): b"/lcd@0"}
         overlay = {("/__fixups__", "lcd0"): b"/fragment@0"}
-        overlay[("/panel", "compatible")] = b"mediatek,auo_wuxga_incell_dsi\\0"
+        overlay[("/panel", "compatible")] = b"mediatek,auo_wuxga_incell_dsi\0"
         with self.assertRaisesRegex(ValueError, "DTBO panel/touch compatibles missing"):
             validate_dtbo_links(base, overlay)
 
