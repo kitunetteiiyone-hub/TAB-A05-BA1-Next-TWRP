@@ -96,10 +96,11 @@ TARGET_NO_FACTORYIMAGE:=true
 # Kernel
 BOARD_BOOTIMG_HEADER_VERSION := 1
 BOARD_KERNEL_BASE := 0x40078000
+# Export the MT8168 hardware identity before init starts ueventd and imports device rc files.
+BOARD_KERNEL_CMDLINE += "androidboot.hardware=mt8168"
 BOARD_KERNEL_CMDLINE += "bootopt=64S3,32N2,64N2"
 BOARD_KERNEL_CMDLINE += "androidboot.selinux=permissive"
 BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.avb_version=1.1"
-BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.device_state=unlocked"
 BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.invalidate_on_error=no"
 BOARD_KERNEL_CMDLINE += "androidboot.veritymode=ignore_corruption"
 BOARD_KERNEL_CMDLINE += "androidboot.dtbo_idx=0"
@@ -160,14 +161,17 @@ BOARD_VNDK_RUNTIME_DISABLE := true
 BOARD_RAMDISK_USE_LZMA := true
 
 # OS
-PLATFORM_SECURITY_PATCH := 2021-06-05
-VENDOR_SECURITY_PATCH := 2021-06-05
+PLATFORM_SECURITY_PATCH := 2021-11-05
+VENDOR_SECURITY_PATCH := 2021-11-05
 PLATFORM_VERSION := 9.0.0
 BOARD_OS_VERSION := 9.0.0
 RECOVERY_SDCARD_ON_DATA := true
 TW_INCLUDE_CRYPTO := true
 
 # TWRP Configuration
+# Trim optional USB MTP support to fit the 16 MiB recovery partition.
+# ADB remains available for file transfer and diagnostics.
+TW_EXCLUDE_MTP := true
 TW_THEME := landscape_hdpi
 TW_ROTATION := 270
 TW_EXTRA_LANGUAGES := false
