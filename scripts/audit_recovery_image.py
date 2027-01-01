@@ -55,6 +55,25 @@ def align(value, boundary):
     return (value + boundary - 1) // boundary * boundary
 
 
+
+def parse_android_boot_header(blob):
+    """Validate the Android boot header and return kernel/ramdisk segment bounds."""
+    if len(blob) < 40:
+        raise ValueError("truncated Android boot image header")
+    if blob[:8] != b"ANDROID!":
+        raise ValueError("Android boot image magic not found")
+    kernel_size, = struct.unpack_from("<I", blob, 8)
+    ramdisk_size, = struct.unpack_from("<I", blob, 16)
+    page_size, = struct.unpack_from("<I", blob, 36)
+    if page_size != PAGE_SIZE_EXPECTED:
+        raise ValueError(f"unexpected page size {page_size}")
+    ramdisk_offset = align(page_size + kernel_size, page_size)
+    ramdisk_end = ramdisk_offset + ramdisk_size
+    if ramdisk_end > len(blob):
+        raise ValueError("ramdisk segment exceeds image bounds")
+    return kernel_size, ramdisk_size, page_size, ramdisk_offset, ramdisk_end
+
+
 def unpack_newc(data, root):
     entries = {}
     pos = 0
@@ -447,18 +466,12 @@ def main():
     if size > PARTITION_LIMIT:
         raise SystemExit(f"FAIL: image {size} bytes exceeds {PARTITION_LIMIT}")
     blob = image.read_bytes()
-    if blob[:8] != b"ANDROID!":
-        raise SystemExit("FAIL: Android boot image magic not found")
-
-    kernel_size, = struct.unpack_from("<I", blob, 8)
-    ramdisk_size, = struct.unpack_from("<I", blob, 16)
-    page_size, = struct.unpack_from("<I", blob, 36)
-    if page_size != PAGE_SIZE_EXPECTED:
-        raise SystemExit(f"FAIL: unexpected page size {page_size}")
-    ramdisk_offset = align(page_size + kernel_size, page_size)
-    ramdisk_end = ramdisk_offset + ramdisk_size
-    if ramdisk_end > len(blob):
-        raise SystemExit("FAIL: ramdisk segment exceeds image bounds")
+    try:
+        kernel_size, ramdisk_size, page_size, ramdisk_offset, ramdisk_end = (
+            parse_android_boot_header(blob)
+        )
+    except ValueError as exc:
+        raise SystemExit(f"FAIL: {exc}")
     try:
         cpio = lzma.decompress(
             blob[ramdisk_offset:ramdisk_end], format=lzma.FORMAT_ALONE
