@@ -137,3 +137,31 @@ Conclusion: the large UBSan runtime is **not an unused-file removal candidate** 
 ### Kernel binary identity cross-check
 
 The kernel segment extracted from the CI #51 `recovery.img` is 8,381,098 bytes. Its Git blob SHA-1, computed using Git's `blob <length>\\0<content>` object framing, is `33f2bdede66e5d903ff63cdb752b210d5b736321`, exactly matching the `prebuilt/kernel` blob SHA reported by GitHub for this branch. This confirms that the recovery image contains the repository's current prebuilt kernel byte-for-byte. It does **not** prove which exact source commit or build environment produced that prebuilt binary; the source-config evidence above remains a separately referenced public-source comparison.
+
+
+## Ramdisk file inventory and conservative size-candidate review — 2027-01-01
+
+A fresh extraction of the exact CI #51 artifact was used to review the CPIO inventory, init imports/services, linker search paths and repeated payloads.
+
+### Language resources
+
+- The ramdisk contains 20 TWRP language XML files, totalling 1,011,816 bytes uncompressed.
+- The English and Japanese XML files total 100,767 bytes; the other 18 language XML files total 911,049 bytes uncompressed.
+- The generated properties set both `ro.product.locale=ja-JP` and `persist.sys.locale=ja-JP`. Japanese is therefore the configured locale; retaining Japanese and English is the conservative minimum candidate if a reduced-language build is later tested.
+- The 911,049-byte figure is raw file payload, not predicted compressed-image savings. No language files have been removed. The actual LZMA output delta must be measured from a reproducible rebuild, and language fallback/selection must be tested before accepting a reduced set.
+
+### Duplicate payloads and HAL dependencies
+
+- Six payloads are byte-identical between `/sbin` and `/vendor/lib64[/hw]`: Gatekeeper and Keymaster implementation/HAL libraries, `gatekeeper.mt8168.so`, `keystore.mt8168.so`, `libkeymaster3device.so`, and `libtz_uree.so` (approximately 0.7 MiB of duplicated uncompressed payload).
+- These are not classified as removable duplicates. The recovery linker configuration searches both `/sbin` and `/vendor/${LIB}`; the MT8168 recovery init starts Keymaster and Gatekeeper services, and the vendor HAL implementations have their own dependency paths. Identical content at two paths does not prove either path is unused.
+- `etc/recovery.fstab` and `fstab.mt8168` are also byte-identical. The former is the conventional recovery fstab path and the latter is the platform-named copy; no removal is proposed without tracing all consumers.
+
+### Other large payloads
+
+- The largest non-ELF resources include the Japanese CJK font (709,712 bytes), binary SELinux file contexts (674,825), policy (387,957), TWRP landscape UI XML (198,281), Roboto Condensed font (125,332), and Droid Sans Mono font (108,128).
+- The CJK font and Japanese language pack are retained because the image is configured for Japanese. SELinux policy/context and core UI/font resources are not size-only removal candidates.
+- The inventory contains 150 ELF files. Init service definitions and the shared-library dependency graph show multiple recovery/HAL components are linked into the running configuration; no executable was designated safe to remove based on filename or apparent duplication alone.
+
+### Result
+
+The only plausible low-risk size experiment identified in this pass is a separate build retaining `en.xml` and `ja.xml` while excluding the other 18 locale files. This is an experiment, not an approved change; preserve the current full-language build as the baseline. No ramdisk contents or build settings were changed in this pass.
