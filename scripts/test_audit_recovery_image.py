@@ -122,12 +122,12 @@ class InitServiceStanzaTests(unittest.TestCase):
         stanza = extract_service_stanza(lines, "keymaster-3-0", "/sbin/keymaster")
         self.assertEqual(
             stanza,
-            "service keymaster-3-0 /sbin/keymaster\\n"
-            "    class late_start\\n"
-            "    user root\\n"
+            "service keymaster-3-0 /sbin/keymaster\n"
+            "    class late_start\n"
+            "    user root\n"
             "    seclabel u:r:recovery:s0",
         )
-        self.assertIn("\\n    seclabel", stanza)
+        self.assertIn("\n    seclabel", stanza)
 
     def test_next_service_terminates_current_stanza(self):
         lines = [
