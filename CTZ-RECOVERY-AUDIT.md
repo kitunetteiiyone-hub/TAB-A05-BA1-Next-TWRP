@@ -585,3 +585,14 @@
 - No source or device change was made for this finding.
 
 - 2027-01-01: Distinguished optional TZMEM APIs from the UREE calls actually imported by the Keymaster/Gatekeeper vendor modules.
+
+
+## Static audit — embedded base FDT bootargs and recovery overlay (run #16 artifact, 2027-01-01)
+
+- Parsed the FDT embedded inside the prebuilt kernel segment. Its root compatible is `mediatek,mt8168`; its `/chosen/bootargs` contains `androidboot.hardware=mt8168`.
+- Parsed the separate FDT appended after the ramdisk. It is an overlay-style tree with `/fragment@.../__overlay__` nodes and board-specific entries including MT8168 audio, display panels, Novatek touchscreen, camera, charger and sensors. This is consistent with the intended recovery DTBO payload.
+- This narrows the early-hardware-identity risk: the prebuilt kernel's embedded base FDT already carries the MT8168 boot argument. However, the run #16 Android boot header itself did not carry `androidboot.hardware=mt8168`, and the exact LK merge/override behavior between the kernel FDT bootargs and boot-image header command line has not been demonstrated.
+- The explicit `BOARD_KERNEL_CMDLINE += "androidboot.hardware=mt8168"` addition is retained as a deterministic, redundant safeguard. The run #18 build must confirm that the header now contains it. Duplicate identical values are intentional; no conflicting value is introduced.
+- This remains static FDT inspection, not proof that the bootloader selects/applies the expected base FDT and overlay at runtime.
+
+- 2027-01-01: Confirmed the stock prebuilt kernel segment includes an MT8168 base FDT with the correct hardware bootarg, and the recovery image includes a separate MT8168-oriented overlay tree.
