@@ -390,3 +390,30 @@
 - [ ] Confirm runtime HIDL service registration and /data FDE decryption through a verified safe boot path.
 
 - 2027-01-01: Updated MTK crypto service activation logic and added an automated CI regression check. No tablet-side operation, flash, unlock, wipe or format was performed.
+
+
+## Static audit — MediaTek TEE linkage behind Keymaster and Gatekeeper (2027-01-01)
+
+### New artifact-level findings
+- Re-inspected the extracted run #53096790699 artifact with `readelf`, symbol tables and strings.
+- The Keymaster 3.0 HIDL implementation `/vendor/lib64/hw/android.hardware.keymaster@3.0-impl.so` imports `hw_get_module_by_class` and contains the fallback message “Could not find any keystore module, using software-only implementation.” This means its hardware module selection is dynamic; inspecting only the HIDL implementation's direct `DT_NEEDED` list is insufficient to assess the actual MediaTek TEE path.
+- The ramdisk contains `/vendor/lib64/hw/keystore.mt8168.so`. Its SONAME is `keystore.mt8168.so`, and its `DT_NEEDED` list explicitly includes `libtz_uree.so`. Its strings identify it as a “Keymaster MTEE based HAL” and include UREE call names.
+- The matching `/vendor/lib64/libtz_uree.so` exports UREE secure-memory/session functions and references `/dev/trustzone` and `/dev/tzmem`.
+- Gatekeeper's `/vendor/lib64/hw/gatekeeper.mt8168.so` also has a direct `DT_NEEDED` dependency on `libtz_uree.so`; its undefined symbols include `UREE_CreateSession`, `UREE_TeeServiceCall`, shared-memory registration and session-close calls.
+- `ueventd.mt8168.rc` contains a device-node rule for `/dev/trustzone` with mode `0660`, owner `system`, group `drmrpc`.
+- Therefore, the MediaTek UREE library is not merely an unrelated vendor library: it is directly required by the MT8168 Keymaster hardware module and Gatekeeper module. The Keymaster HIDL implementation appears to discover/load the module through Android's hardware-module API. This is strong static evidence of the intended MTEE route, but not proof that the module is actually selected or that TEE calls succeed in recovery.
+
+### Important limits / unresolved checks
+- The recovery ramdisk's `prop.default` confirms `ro.board.platform=mt8168`, but the effective `ro.hardware` value used by `hw_get_module_by_class` at recovery runtime has not yet been independently established. Confirm that the module lookup resolves to `keystore.mt8168.so` in this environment.
+- The `/dev/trustzone` ueventd mode/owner/group rule is present. The effective SELinux label and whether the recovery service domain is allowed to access the node have not been proven; absence of a matching plain-text line alone is not conclusive because compiled contexts are also present.
+- The manifest advertises Android Keymaster 3.0 and Gatekeeper 1.0, as well as vendor MediaTek keymanage and keymaster-attestation interfaces. The recovery tree has the Android Keymaster/Gatekeeper implementation libraries discussed above, but no separately named MediaTek keymanage or keymaster-attestation service executable/init fragment was found by path scan. Treat those extra manifest declarations as unverified/inherited entries, not proof that those optional services are needed for FDE.
+- Do not add a new UREE daemon or invent another readiness property. The evidence currently points to in-process UREE calls through the MTK Keymaster/Gatekeeper modules; the exact required startup/SELinux conditions still need source-level confirmation.
+
+### Next research steps
+- [ ] Verify the exact Android 9 `hw_get_module_by_class` search rules and effective `ro.hardware` value for this recovery build.
+- [ ] Trace the MTK Keymaster module's UREE calls and check whether `/dev/trustzone` and `/dev/tzmem` require any additional init/device setup beyond the existing ueventd rule.
+- [ ] Inspect compiled SELinux file contexts and recovery policy access for the TrustZone device node.
+- [ ] After the current CI run completes, inspect its new artifact and repeat the image/ramdisk checks against the updated init trigger.
+- [ ] Keep runtime HAL registration and /data FDE decryption marked unverified until a genuinely safe boot test is available.
+
+- 2027-01-01: Found the MTK MTEE Keymaster/Gatekeeper linkage in the actual previously successful artifact. This refines the earlier dependency assessment: Keymaster's UREE dependency is reached through the dynamically selected `keystore.mt8168.so` module, not through a direct `DT_NEEDED` edge from `libkeymaster3device.so`. No device-side operation was performed.
