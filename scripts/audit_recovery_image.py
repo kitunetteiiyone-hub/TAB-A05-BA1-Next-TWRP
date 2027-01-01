@@ -101,6 +101,8 @@ def unpack_newc(data, root):
         name_bytes = data[pos:name_end]
         if name_bytes[-1:] != b"\0":
             raise ValueError(f"CPIO name is not NUL-terminated at offset {pos}")
+        if b"\0" in name_bytes[:-1]:
+            raise ValueError(f"CPIO name contains an embedded NUL at offset {pos}")
         name = name_bytes[:-1].decode("utf-8", "surrogateescape")
         pos = align(name_end, 4)
         if pos > len(data):
@@ -126,10 +128,12 @@ def unpack_newc(data, root):
         clean = name
         while clean.startswith("./"):
             clean = clean[2:]
+        raw_parts = clean.split("/")
         parts = PurePosixPath(clean).parts
         if (
             not clean or clean.startswith("/") or "\\" in clean
-            or any(part in ("", ".", "..") for part in parts)
+            or any(part in ("", ".", "..") for part in raw_parts)
+            or "/".join(parts) != clean
         ):
             raise ValueError(f"unsafe CPIO path: {name!r}")
         if clean in entries:
