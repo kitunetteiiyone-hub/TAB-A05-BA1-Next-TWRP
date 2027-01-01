@@ -446,6 +446,33 @@ def parse_fdt_properties(data):
     return total_size, props
 
 
+def validate_dtbo_links(base_props, overlay_props):
+    """Validate DTBO external fixups and required panel/touch compatibles."""
+    base_symbols = {name for (path, name) in base_props if path == "/__symbols__"}
+    overlay_fixups = {name for (path, name) in overlay_props if path == "/__fixups__"}
+    if not base_symbols or not overlay_fixups:
+        raise ValueError("base FDT symbols or DTBO external fixups are missing")
+    missing = sorted(overlay_fixups - base_symbols)
+    if missing:
+        raise ValueError("unresolved DTBO external fixups: " + ", ".join(missing))
+    compatibles = {
+        item.decode("utf-8", "replace")
+        for (path, name), value in overlay_props.items()
+        if name == "compatible"
+        for item in value.split(bytes([0])) if item
+    }
+    required = {
+        "mediatek,auo_wuxga_incell_dsi",
+        "mediatek,kd_wuxga_incell_dsi",
+        "mediatek,cap_touch",
+        "novatek,NVT-ts",
+    }
+    missing_compatibles = sorted(required - compatibles)
+    if missing_compatibles:
+        raise ValueError("DTBO panel/touch compatibles missing: " + ", ".join(missing_compatibles))
+    return len(base_symbols), len(overlay_fixups)
+
+
 def audit_embedded_dtbo(blob, page_size, kernel_size, ramdisk_end):
     kernel_end = page_size + kernel_size
     if kernel_end > len(blob):
@@ -467,37 +494,8 @@ def audit_embedded_dtbo(blob, page_size, kernel_size, ramdisk_end):
         raise ValueError("recovery DTBO FDT not found after ramdisk")
     overlay_size, overlay_props = parse_fdt_properties(blob[overlay_offset:])
 
-    base_symbols = {
-        name for (path, name) in base_props if path == "/__symbols__"
-    }
-    overlay_fixups = {
-        name for (path, name) in overlay_props if path == "/__fixups__"
-    }
-    if not base_symbols or not overlay_fixups:
-        raise ValueError("base FDT symbols or DTBO external fixups are missing")
-    missing = sorted(overlay_fixups - base_symbols)
-    if missing:
-        raise ValueError("unresolved DTBO external fixups: " + ", ".join(missing))
-
-    compatibles = {
-        item.decode("utf-8", "replace")
-        for (path, name), value in overlay_props.items()
-        if name == "compatible"
-        for item in value.split(b"\0")
-        if item
-    }
-    required_compatibles = {
-        "mediatek,auo_wuxga_incell_dsi",
-        "mediatek,kd_wuxga_incell_dsi",
-        "mediatek,cap_touch",
-        "novatek,NVT-ts",
-    }
-    missing_compatibles = sorted(required_compatibles - compatibles)
-    if missing_compatibles:
-        raise ValueError(
-            "DTBO panel/touch compatibles missing: " + ", ".join(missing_compatibles)
-        )
-    return len(base_symbols), len(overlay_fixups), overlay_size
+    base_symbol_count, fixup_count = validate_dtbo_links(base_props, overlay_props)
+    return base_symbol_count, fixup_count, overlay_size
 
 
 def main():
