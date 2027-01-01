@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import unpack_newc
+from audit_recovery_image import extract_service_stanza, unpack_newc
 
 
 def align4(value):
@@ -107,6 +107,52 @@ class NewcExtractorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "escapes extraction root"):
                 unpack_newc(data, root)
             self.assertFalse((Path(temp) / "outside" / "file").exists())
+
+
+class InitServiceStanzaTests(unittest.TestCase):
+    def test_multiline_stanza_preserves_real_newlines(self):
+        lines = [
+            "service keymaster-3-0 /sbin/keymaster",
+            "    class late_start",
+            "    user root",
+            "    seclabel u:r:recovery:s0",
+            "on property:crypto.ready=1",
+            "    start keymaster-3-0",
+        ]
+        stanza = extract_service_stanza(lines, "keymaster-3-0", "/sbin/keymaster")
+        self.assertEqual(
+            stanza,
+            "service keymaster-3-0 /sbin/keymaster\\n"
+            "    class late_start\\n"
+            "    user root\\n"
+            "    seclabel u:r:recovery:s0",
+        )
+        self.assertIn("\\n    seclabel", stanza)
+
+    def test_next_service_terminates_current_stanza(self):
+        lines = [
+            "service first /sbin/first",
+            "    user root",
+            "service second /sbin/second",
+            "    seclabel u:r:recovery:s0",
+        ]
+        stanza = extract_service_stanza(lines, "first", "/sbin/first")
+        self.assertNotIn("seclabel", stanza)
+
+    def test_next_action_terminates_current_stanza(self):
+        lines = [
+            "service first /sbin/first",
+            "    user root",
+            "on boot",
+            "    start first",
+        ]
+        stanza = extract_service_stanza(lines, "first", "/sbin/first")
+        self.assertNotIn("start first", stanza)
+
+    def test_missing_service_returns_none(self):
+        self.assertIsNone(
+            extract_service_stanza(["service other /sbin/other"], "wanted", "/sbin/wanted")
+        )
 
 
 if __name__ == "__main__":
