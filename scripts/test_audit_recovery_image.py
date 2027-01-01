@@ -842,6 +842,11 @@ class FdtParserTests(unittest.TestCase):
             parse_fdt_properties(blob)
 
 
+    def test_nonzero_data_after_fdt_end_rejected(self):
+        blob = make_fdt(fdt_node_property() + b"\x01")
+        with self.assertRaisesRegex(ValueError, "non-zero data follows FDT_END"):
+            parse_fdt_properties(blob)
+
     def test_unbalanced_end_node_rejected(self):
         blob = make_fdt(struct.pack(">I", 2))
         with self.assertRaisesRegex(ValueError, "unbalanced FDT end-node"):
