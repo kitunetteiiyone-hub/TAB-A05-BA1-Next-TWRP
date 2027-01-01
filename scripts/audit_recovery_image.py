@@ -505,6 +505,8 @@ def parse_fdt_properties(data):
             continue
         elif token == 9:  # FDT_END
             ended = True
+            if any(structure[pos:]):
+                raise ValueError("non-zero data follows FDT_END")
             break
         else:
             raise ValueError(f"unknown FDT structure token {token}")
