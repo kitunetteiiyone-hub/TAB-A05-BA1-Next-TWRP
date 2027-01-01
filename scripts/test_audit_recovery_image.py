@@ -711,6 +711,24 @@ class FdtParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid FDT total size"):
             parse_fdt_properties(bytes(blob))
 
+    def test_structure_offset_inside_header_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        struct.pack_into(">I", blob, 8, 36)
+        with self.assertRaisesRegex(ValueError, "invalid FDT structure offset"):
+            parse_fdt_properties(bytes(blob))
+
+    def test_reserve_map_offset_alignment_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        struct.pack_into(">I", blob, 16, 41)
+        with self.assertRaisesRegex(ValueError, "invalid FDT reserve-map offset"):
+            parse_fdt_properties(bytes(blob))
+
+    def test_overlapping_structure_and_strings_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        struct.pack_into(">I", blob, 12, 40)
+        with self.assertRaisesRegex(ValueError, "FDT structure and strings blocks overlap"):
+            parse_fdt_properties(bytes(blob))
+
     def test_property_name_offset_rejected(self):
         structure = struct.pack(">I", 1) + b"\0\0\0\0"
         structure += struct.pack(">III", 3, 1, 99) + b"x\0\0\0"
