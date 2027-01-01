@@ -619,3 +619,14 @@
 - The additional MediaTek `keymanage` and `keymaster_attestation` manifest entries remain unimplemented/unverified in the recovery tree and are not assumed necessary for ordinary FDE password processing.
 
 - 2027-01-01: Confirmed the vendor VINTF manifest file and its init-created handoff symlink are present and target the expected Keymaster/Gatekeeper HIDL interfaces.
+
+
+## Static audit — complete init import inventory (run #16 artifact, 2027-01-01)
+
+- Enumerated every `import` directive in the extracted ramdisk's `.rc` files.
+- All three imports from `init.recovery.vold_decrypt.rc` resolve to present files.
+- In the main `init.rc`, the ldconfig, mksh, USB, generated recovery service, vold-decrypt and MT8168-specific imports all resolve to present ramdisk files.
+- Exactly two main-init imports do not resolve: `/init.recovery.logd.rc` and `/init.recovery.nano.rc`. The corresponding files are absent from the actual image; nano is explicitly excluded by the device build configuration.
+- Android 9 init continues parsing after an import read failure, so these are non-fatal, but they create avoidable boot-log noise. Planned cleanup: remove only those two stale import lines, retain all functional imports, and add an import-integrity assertion to the CI audit script. This cleanup will be rebuilt and checked after run #18 completes.
+
+- 2027-01-01: Complete ramdisk import inventory confirmed two stale optional imports and no other unresolved import targets.
