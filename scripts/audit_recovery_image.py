@@ -179,6 +179,25 @@ def main():
             raise SystemExit("FAIL: Keymaster services lack the hwservicemanager/crypto.ready trigger")
         if "vendor.sys.listeners.registered" in init_rc:
             raise SystemExit("FAIL: Qualcomm TEE-listener trigger remains in the MTK init file")
+        if "start hwservicemanager" not in init_rc or "setprop crypto.ready 1" not in init_rc:
+            raise SystemExit("FAIL: MTK init does not start hwservicemanager and publish crypto readiness")
+        service_specs = {
+            "hwservicemanager": "/sbin/hwservicemanager",
+            "servicemanager": "/sbin/servicemanager",
+            "keymaster-3-0": "/sbin/android.hardware.keymaster@3.0-service",
+            "gatekeeper-1-0": "/sbin/android.hardware.gatekeeper@1.0-service",
+        }
+        init_lines = init_rc.splitlines()
+        for service_name, executable in service_specs.items():
+            start = next((i for i, line in enumerate(init_lines)
+                          if line.strip() == f"service {service_name} {executable}"), None)
+            if start is None:
+                raise SystemExit(f"FAIL: missing service declaration: {service_name}")
+            end = next((i for i in range(start + 1, len(init_lines))
+                        if init_lines[i].startswith("service ") or init_lines[i].startswith("on ")), len(init_lines))
+            stanza = "\\n".join(init_lines[start:end])
+            if "seclabel u:r:recovery:s0" not in stanza:
+                raise SystemExit(f"FAIL: unexpected service label for {service_name}")
         for service in ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"):
             if service not in init_rc:
                 raise SystemExit(f"FAIL: missing service start command: {service}")
