@@ -6,18 +6,17 @@ This repository contains a source-built TWRP recovery image and a static compati
 
 ## Current status
 
-- Latest confirmed successful recovery build: **CI run #51**, config commit `a65a85027f742961b58e036e1ce7d4c67ab9099f`.
-- Run #51 completed source sync, source/device-tree validation, recovery build, image validation, ramdisk/crypto audit, and artifact upload successfully.
-- The generated `recovery.img` is **16,777,216 bytes (exactly 16 MiB, with no spare partition margin)**.
-- Extracted image SHA-256: `b0fa12bf129c86a38ac878c2216027505a53d42175aaf85ea0a5b4b196429a56`.
-- Artifact: `CTZ-TWRP-recovery-a65a85027f742961b58e036e1ce7d4c67ab9099f` (artifact ID `18400750293`); archive size 16,675,933 bytes; retained until **2027-01-15 12:07:57 UTC**.
-- Artifact ZIP SHA-256: `82db8678891813d0555660c63069447f8f3bb330217f47b1eae7251b4fa2ff13`. This is the ZIP digest, **not** the extracted `recovery.img` digest.
-- The static image audit passed: 507 ramdisk entries, 85 recursive ELF objects, MTK HAL/HIDL/VINTF/init/ADB/TrustZone checks, /factory protection, and all 44/44 DTBO external fixups resolved against 186 base-FDT symbols. The embedded recovery DTBO includes both AUO and KD panel compatible nodes; the referenced kernel defconfig selects the AUO LCM driver, but the physical panel and runtime binding remain unverified.
-- Run #51 completed successfully; the detailed artifact layout and ramdisk inventory are recorded in DEVICE-OBSERVATIONS-2027-01-01.md.
+- Latest confirmed successful recovery build: **CI run #59**, documentation commit `8abf7bf098a9fbeb2db3accf98ad74dfdb4ac96c`.
+- Run #59 completed source sync, source/device-tree validation, recovery build, image validation, ramdisk/crypto audit, and artifact upload successfully.
+- The generated `recovery.img` is **16,777,216 bytes (exactly 16 MiB)**.
+- Extracted image SHA-256: `d02d5661047d06bdfeae129bde2ece9b54cf75cd8e8d0588862c29df12f8f947`.
+- Artifact: `CTZ-TWRP-recovery-8abf7bf098a9fbeb2db3accf98ad74dfdb4ac96c` (artifact ID `18401925949`); archive size 16,678,049 bytes; retained until **2027-01-15 12:41:37 UTC**.
+- The static image audit passed: 507 ramdisk entries, 85 recursive ELF objects, MTK HAL/HIDL/VINTF/init/ADB/TrustZone checks, /factory protection, and all 44/44 DTBO external fixups resolved against 186 base-FDT symbols. Both AUO and KD panel compatible nodes are present in the recovery DTBO; the referenced kernel selects the AUO LCM driver, but the physical panel and runtime binding remain unverified.
+- The extracted kernel segment matches the tracked `prebuilt/kernel` Git blob byte-for-byte. This verifies artifact provenance, not hardware operation.
+- The ramdisk contains 20 language XML resources, including Japanese and English. No language filtering has been applied; this run is the unchanged baseline.
 - No on-device boot, recovery flash, bootloader unlock, root, display/touch/USB validation, TEE runtime test, or /data decryption test has been completed.
 - The tablet's bootloader was observed as locked and secure. No safe, verified non-writing boot route is established.
 - The image must not be treated as ready to flash.
-
 Real-device observations gathered on 2027-01-01 (1920×1200/60 Hz display, NVT touchscreen and separate NVT pen input) are recorded in [DEVICE-OBSERVATIONS-2027-01-01.md](DEVICE-OBSERVATIONS-2027-01-01.md).
 
 See the [detailed CTZ recovery audit](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/blob/work/ctz-0101000-twrp-safety/CTZ-RECOVERY-AUDIT.md).
