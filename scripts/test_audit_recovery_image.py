@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config
 
 
 def align4(value):
@@ -394,6 +394,31 @@ class FactoryFstabProtectionTests(unittest.TestCase):
         )
         errors = validate_init_imports(main_init, self.expected, self.entries, "mt8168")
         self.assertIn("missing init import: /init.recovery.usb.rc", errors)
+
+
+class UsbInitValidationTests(unittest.TestCase):
+    def test_valid_usb_adb_configuration(self):
+        text = (
+            "on property:sys.usb.config=adb && property:sys.usb.configfs=1\n"
+            "    start adbd"
+        )
+        self.assertEqual(validate_usb_init_config(text), [])
+
+    def test_commented_adbd_start_is_rejected(self):
+        text = (
+            "on property:sys.usb.config=adb && property:sys.usb.configfs=1\n"
+            "    # start adbd"
+        )
+        errors = validate_usb_init_config(text)
+        self.assertIn("recovery ADB start adbd command missing", errors)
+
+    def test_partial_trigger_does_not_match(self):
+        text = (
+            "on property:sys.usb.config=adb && property:sys.usb.configfs=1-extra\n"
+            "    start adbd"
+        )
+        errors = validate_usb_init_config(text)
+        self.assertIn("recovery ADB USB startup trigger missing", errors)
 
 
 if __name__ == "__main__":
