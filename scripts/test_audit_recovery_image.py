@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import struct
 
-from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, resolve_elf_dependency_graph, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports, validate_dtbo_links
+from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, resolve_elf_dependency_graph, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports, validate_dtbo_links, read_regular_text
 
 
 def align4(value):
@@ -620,6 +620,19 @@ class ElfDependencyGraphTests(unittest.TestCase):
         self.assertEqual(unreadable, ["sbin/app"])
         self.assertEqual(missing, [])
 
+    def test_symlink_start_elf_is_reported_without_reading_target(self):
+        app = self.root / "sbin/app"
+        app.unlink()
+        app.symlink_to("/etc/passwd")
+        def fail_if_called(path):
+            raise AssertionError("symlink target must not be passed to the ELF reader")
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_called
+        )
+        self.assertEqual(visited, {"sbin/app"})
+        self.assertEqual(unreadable, ["sbin/app"])
+        self.assertEqual(missing, [])
+
     def test_search_directory_order_is_preserved(self):
         (self.root / "vendor/lib64/liba.so").parent.mkdir(parents=True, exist_ok=True)
         (self.root / "vendor/lib64/liba.so").write_bytes(b"second")
@@ -660,6 +673,41 @@ class ElfDependencyGraphTests(unittest.TestCase):
         self.assertEqual(visited, {"sbin/app", "sbin/liba.so"})
         self.assertEqual(missing, [])
         self.assertEqual(unreadable, [])
+
+
+class SafeRamdiskReadTests(unittest.TestCase):
+    def test_regular_file_is_read(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "config.rc").write_text("on boot")
+            self.assertEqual(read_regular_text(root, "config.rc"), "on boot")
+
+    def test_symlink_leaf_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "root"
+            root.mkdir()
+            outside = Path(temp) / "outside"
+            outside.write_text("do not read")
+            (root / "config.rc").symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "refusing to follow ramdisk symlink"):
+                read_regular_text(root, "config.rc")
+
+    def test_symlink_parent_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "root"
+            root.mkdir()
+            outside = Path(temp) / "outside"
+            outside.mkdir()
+            (outside / "config.rc").write_text("do not read")
+            (root / "link").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "refusing to follow ramdisk symlink"):
+                read_regular_text(root, "link/config.rc")
+
+    def test_parent_traversal_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with self.assertRaisesRegex(ValueError, "unsafe ramdisk file path"):
+                read_regular_text(root, "../outside")
 
 
 class AndroidBootHeaderTests(unittest.TestCase):
