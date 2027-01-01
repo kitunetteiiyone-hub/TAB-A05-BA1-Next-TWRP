@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01; cleanup build pending):** The last confirmed successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). A new CI run #42 is queued for commit `9cf5cd725120f742eddf3f2896e27911dce8300e` to validate the factory-fstab safety change and expanded audit script; it is not yet a pass. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property and DTBO-structure checks are recorded. The recovery fstab autoformat option has now been removed and is guarded by CI, but the tablet remains untested. Exact overlay-to-device matching, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
+> **Current status (2027-01-01; cleanup build pending):** The last confirmed successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). A new CI run #43 is queued for commit `dcd3cc925154f233c49150df8ad169f0ec23a2ac` to validate the factory-fstab safety change, expanded audit script and pinned workflow actions; it is not yet a pass. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property and DTBO-structure checks are recorded. The recovery fstab autoformat option has now been removed and is guarded by CI, but the tablet remains untested. Exact overlay-to-device matching, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -57,7 +57,7 @@
 - [x] Inspect TWRP fstab, MTP exclusion markers, core executable architecture and service paths
 
 ### Remaining limitations (not build blockers proven by current evidence)
-- [ ] Determine the exact consumer path, if any, for the Android-style fstab autoformat option on /factory. Current evidence does not show it executing during recovery startup; keep /factory excluded from any test.
+- [ ] Confirm the CI guard passes on the rebuilt image after removal of /factory autoformat from every tracked recovery fstab copy. Runtime /factory mount behavior remains untested; keep it excluded from tests.
 - [ ] Compare all DTBO fixup target symbols and selected panel/touch nodes with a trusted stock base FDT and verified hardware identity. Those references are not available in the current evidence set.
 - [ ] Obtain authoritative, version-matched kernel/TEE documentation or existing read-only evidence for /dev/trustzone, /dev/tzmem, UREE calls and Keymaster/Gatekeeper runtime behavior. Current evidence is static only.
 - [ ] Runtime display, touch, physical USB/ADB transport, partition discovery and /data FDE decryption remain untested. No safe, verified non-writing boot route is established; no device-side test is authorized or proposed in this audit.
@@ -717,3 +717,7 @@ The safe, source-and-build audit is complete to the extent supported by the curr
 ### Validation status
 - The fstab/script cleanup is committed on the maintained work branch. CI run #42 (commit `9cf5cd725120f742eddf3f2896e27911dce8300e`) was queued at the time of this update. Until it completes successfully, the new guard is source-reviewed but not CI-validated.
 - README now states that the image is not tablet-tested and is not ready to flash. No device operation was performed.
+### Workflow supply-chain pinning
+- Pinned the maintained build workflow's third-party and first-party actions to immutable commit SHAs: `actions/checkout` `3d3c42e5aac5ba805825da76410c181273ba90b1`, `actions/setup-java` `d1374f8ac74474200d16ef8ecee22c7ae7a51880`, `actions/upload-artifact` `cf430e030ddbb5b0abf93d22962f4752f3646cd9`, `rokibhasansagar/slimhub_actions` `c2a6e4317d3de2b623ac7395b05e9d2149e8289b`, and `pierotofy/set-swap-space` `fc79b3f67fa8a838184ce84a674ca12238d2c761`.
+- The current maintained workflow has read-only repository permissions, produces a temporary artifact, and contains no device flashing or release-publication step. The default-branch relay has only the Actions permission needed to dispatch the maintained workflow.
+- Remaining reproducibility caveat: Android manifest branch `twrp-9.0` and the downloaded Google repo launcher are not pinned by digest in the workflow. The exact synced manifest is saved as a CI artifact for each successful run.
