@@ -509,3 +509,27 @@
 - [ ] Complete remaining init-import, compiled policy, display/touch, and boot-path checks.
 
 - 2027-01-01: Source-level crypto service separation and Android 9 init trigger semantics checked. No source change was justified; no device-side operation was performed.
+
+
+## Static audit — recovery ueventd hardware selection and optional imports (2027-01-01)
+
+### MT8168 ueventd configuration selection
+- [x] Verified the Android 9 init boot-property export code maps `ro.boot.hardware` to `ro.hardware` (defaulting to `unknown` only when the boot property is absent).
+- The recovery property set already contains `ro.boot.hardware=mt8168`; therefore Android 9 init derives `ro.hardware=mt8168` before starting ueventd. Android 9 ueventd then parses `/ueventd.rc`, optional vendor/odm rules, and `/ueventd.${ro.hardware}.rc`.
+- The ramdisk contains `/ueventd.mt8168.rc`, with the explicit `/dev/trustzone 0660 system drmrpc` rule. Thus the device-specific permission file has a valid property-derived selection path; this is stronger than the earlier path-presence-only finding.
+- No explicit `/dev/tzmem` rule is present. The default ueventd node mode is root:root 0600, and the Keymaster/Gatekeeper services run as root. Node existence and exact kernel uevent behavior remain unverified because this build uses a prebuilt kernel.
+
+### Missing optional init imports
+- [x] Cross-checked Android 9 init parser/import behavior for missing imported files.
+- The parser logs an error when an imported file cannot be read, but the import parser continues processing the remaining imports; the missing file does not by itself abort init startup.
+- The two imports previously absent from the extracted ramdisk, `init.recovery.logd.rc` and `init.recovery.nano.rc`, are not referenced by the inspected device-specific crypto or USB service definitions. Their absence therefore appears limited to optional logging/editor integration. This does not prove logging is fully functional; it narrows the concern from a possible boot blocker to an optional-feature omission.
+- The source tree's `init.rc` also imports `init.recovery.service.rc`, which is generated/provided by the generic TWRP build rather than tracked as a device-tree file. The current CI artifact must be checked to confirm the generated file is present.
+
+### Disposition
+- [x] Confirmed Android 9 property propagation supports loading the MT8168 ueventd rules.
+- [x] Narrowed missing logd/nano imports to non-fatal optional imports under the Android 9 parser.
+- [ ] Verify the generated `init.recovery.service.rc` in the current build artifact.
+- [ ] Confirm actual /dev/trustzone and /dev/tzmem node creation and UREE access on-device or against the exact kernel source.
+- [ ] Keep all runtime crypto and hardware operation checks pending until a safe, verified boot path exists.
+
+- 2027-01-01: Resolved the static selection path for the MT8168 ueventd file and narrowed missing optional imports using Android 9 init source. No device-side operation was performed.
