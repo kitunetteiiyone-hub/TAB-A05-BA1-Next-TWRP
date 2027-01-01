@@ -739,6 +739,30 @@ class FdtParserTests(unittest.TestCase):
         self.assertEqual(size, len(blob))
         self.assertEqual(props[("/", "compatible")], b"demo\0")
 
+    def test_nonempty_root_node_name_rejected(self):
+        structure = struct.pack(">I", 1) + b"root\\0\\0\\0"
+        structure += struct.pack(">II", 2, 9)
+        with self.assertRaisesRegex(ValueError, "root node name must be empty"):
+            parse_fdt_properties(make_fdt(structure))
+
+    def test_missing_root_node_rejected(self):
+        with self.assertRaisesRegex(ValueError, "incomplete FDT structure"):
+            parse_fdt_properties(make_fdt(struct.pack(">I", 9)))
+
+    def test_property_outside_root_node_rejected(self):
+        structure = struct.pack(">III", 3, 1, 0) + b"x\\0\\0\\0"
+        structure += struct.pack(">I", 9)
+        with self.assertRaisesRegex(ValueError, "property outside root node"):
+            parse_fdt_properties(make_fdt(structure))
+
+    def test_multiple_root_nodes_rejected(self):
+        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure += struct.pack(">I", 2)
+        structure += struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure += struct.pack(">II", 2, 9)
+        with self.assertRaisesRegex(ValueError, "multiple FDT root nodes"):
+            parse_fdt_properties(make_fdt(structure))
+
     def test_truncated_header_rejected(self):
         with self.assertRaisesRegex(ValueError, "truncated FDT header"):
             parse_fdt_properties(b"short")
