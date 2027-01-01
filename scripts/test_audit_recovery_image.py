@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import struct
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
+from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
 
 
 def align4(value):
