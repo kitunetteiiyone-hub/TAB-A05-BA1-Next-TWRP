@@ -740,7 +740,8 @@ class FdtParserTests(unittest.TestCase):
 
     def test_overlapping_structure_and_strings_rejected(self):
         blob = bytearray(make_fdt(fdt_node_property()))
-        struct.pack_into(">I", blob, 12, 40)
+        struct_offset = struct.unpack_from(">I", blob, 8)[0]
+        struct.pack_into(">I", blob, 12, struct_offset)
         with self.assertRaisesRegex(ValueError, "FDT structure and strings blocks overlap"):
             parse_fdt_properties(bytes(blob))
 
