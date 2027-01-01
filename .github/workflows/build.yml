@@ -32,7 +32,6 @@ jobs:
       MAKEFILE_NAME: omni_a05ba
       PRODUCT_DEVICE: a05ba
       RECOVERY_PARTITION_SIZE: 16777216
-      CCACHE_DIR: ${{ runner.temp }}/ctz-ccache
 
     steps:
       - name: Check out CTZ device tree
@@ -70,6 +69,8 @@ jobs:
             ctz-twrp9-${{ runner.os }}-
 
       - name: Configure compiler cache
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ctz-ccache
         run: |
           set -eu
           mkdir -p "$CCACHE_DIR"
@@ -136,6 +137,8 @@ jobs:
       - name: Build recovery image
         working-directory: workspace
         shell: bash
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ctz-ccache
         run: |
           set -o pipefail
           export USE_CCACHE=1
