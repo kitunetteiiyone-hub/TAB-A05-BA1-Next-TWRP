@@ -143,18 +143,36 @@ def unpack_newc(data, root):
         parent_resolved = path.parent.resolve()
         if not parent_resolved.is_relative_to(root_resolved):
             raise ValueError(f"CPIO path escapes extraction root: {name!r}")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if path.is_symlink() or path.exists():
-            raise ValueError(f"CPIO path collides with an existing entry: {name!r}")
+
+        # Never traverse an archive-created symlink or a non-directory ancestor.
+        ancestor = root
+        for component in PurePosixPath(clean).parts[:-1]:
+            ancestor = ancestor / component
+            if ancestor.is_symlink() or (ancestor.exists() and not ancestor.is_dir()):
+                raise ValueError(f"CPIO parent path is not a directory: {name!r}")
+
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        except FileExistsError as exc:
+            raise ValueError(f"CPIO parent path is not a directory: {name!r}") from exc
 
         file_type = mode & 0o170000
-        if file_type == 0o120000:
+        if file_type == 0o040000:
+            if path.is_symlink() or (path.exists() and not path.is_dir()):
+                raise ValueError(f"CPIO path collides with an existing entry: {name!r}")
+            path.mkdir(parents=True, exist_ok=True)
+            path.chmod(mode & 0o777)
+        elif path.is_symlink() or path.exists():
+            raise ValueError(f"CPIO path collides with an existing entry: {name!r}")
+        elif file_type == 0o120000:
+            if not payload or b"\\0" in payload:
+                raise ValueError(f"invalid CPIO symlink target for {name!r}")
             target = payload.decode("utf-8", "surrogateescape")
             path.symlink_to(target)
         elif file_type == 0o100000:
             path.write_bytes(payload)
             path.chmod(mode & 0o777)
-        elif file_type not in (0o040000, 0o010000, 0o020000, 0o060000, 0o140000):
+        elif file_type not in (0o010000, 0o020000, 0o060000, 0o140000):
             raise ValueError(f"unsupported CPIO file type for {name!r}: {file_type:o}")
         entries[clean] = mode
 
