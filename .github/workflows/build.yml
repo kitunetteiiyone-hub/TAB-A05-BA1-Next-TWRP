@@ -7,6 +7,7 @@ on:
       - work/ctz-0101000-twrp-safety
     paths-ignore:
       - 'CTZ-RECOVERY-AUDIT.md'
+      - 'scripts/**'
   workflow_dispatch:
 
 permissions:
@@ -51,7 +52,7 @@ jobs:
             libsdl1.2-dev libwxgtk3.0-gtk3-dev libxml2 lzop pngcrush \
             schedtool squashfs-tools imagemagick libbz2-dev lzma ncftp \
             qemu-user-static libstdc++-10-dev libncurses5 python3 libtinfo5 \
-            python2
+            python2 binutils
           sudo update-alternatives --install /usr/bin/python python /usr/bin/python2 1
           python --version
 
@@ -143,6 +144,11 @@ jobs:
             echo "Recovery source: $(git -C bootable/recovery rev-parse HEAD)"
             echo "Recovery image size: ${SIZE} bytes"
           } > "$GITHUB_WORKSPACE/ctz-build-info.txt"
+
+      - name: Audit recovery ramdisk and crypto dependencies
+        working-directory: workspace
+        run: |
+          python3 device/sts/a05ba/scripts/audit_recovery_image.py "out/target/product/${PRODUCT_DEVICE}/recovery.img"
 
       - name: Upload recovery image and build records
         uses: actions/upload-artifact@v7
