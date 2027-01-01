@@ -152,8 +152,8 @@ def main():
 
         boot_cmdline = (
             blob[64:64 + 512] + blob[608:608 + 1024]
-        ).split(b"\\0", 1)[0].decode("ascii", "replace")
-        if not re.search(r"(?:^|\\s)androidboot.hardware=mt8168(?:\\s|$)", boot_cmdline):
+        ).split(b"\0", 1)[0].decode("ascii", "replace")
+        if not re.search(r"(?:^|\s)androidboot.hardware=mt8168(?:\s|$)", boot_cmdline):
             raise SystemExit("FAIL: androidboot.hardware=mt8168 missing from boot image command line")
 
         hwservice_contexts = (root / "plat_hwservice_contexts").read_text(errors="replace")
