@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01; cleanup build pending):** The last confirmed successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). A new CI run #43 is queued for commit `dcd3cc925154f233c49150df8ad169f0ec23a2ac` to validate the factory-fstab safety change, expanded audit script and pinned workflow actions; it is not yet a pass. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property and DTBO-structure checks are recorded. The recovery fstab autoformat option has now been removed and is guarded by CI, but the tablet remains untested. Exact overlay-to-device matching, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
+> **Current status (2027-01-01; cleanup build pending):** The last confirmed successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). A new CI run #43 is queued for commit `dcd3cc925154f233c49150df8ad169f0ec23a2ac` to validate the factory-fstab safety change, expanded audit script and pinned workflow actions; it is not yet a pass. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property and DTBO-structure checks are recorded. The recovery fstab autoformat option has now been removed and is guarded by CI, but the tablet remains untested. Runtime DTBO application, physical panel/touch selection, TEE/HAL behavior, display/touch/USB operation and FDE decryption remain unverified; static DTBO fixup resolution against the embedded base FDT is now complete. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -58,7 +58,9 @@
 
 ### Remaining limitations (not build blockers proven by current evidence)
 - [ ] Confirm the CI guard passes on the rebuilt image after removal of /factory autoformat from every tracked recovery fstab copy. Runtime /factory mount behavior remains untested; keep it excluded from tests.
-- [ ] Compare all DTBO fixup target symbols and selected panel/touch nodes with a trusted stock base FDT and verified hardware identity. Those references are not available in the current evidence set.
+- [x] Resolve all 44 DTBO external fixup symbols against the 186-symbol base FDT embedded in the kernel segment; no missing symbols remain.
+- [ ] Determine the physically fitted panel/touch variant and verify runtime driver operation; the DTBO contains both supported alternatives and does not identify which hardware is fitted.
+- [ ] Verify that the bootloader applies the selected DTBO entry at runtime; static index/entry consistency is not proof of application.
 - [ ] Obtain authoritative, version-matched kernel/TEE documentation or existing read-only evidence for /dev/trustzone, /dev/tzmem, UREE calls and Keymaster/Gatekeeper runtime behavior. Current evidence is static only.
 - [ ] Runtime display, touch, physical USB/ADB transport, partition discovery and /data FDE decryption remain untested. No safe, verified non-writing boot route is established; no device-side test is authorized or proposed in this audit.
 - [ ] Keep root/general-purpose OS work out of scope until compatibility and device operation can be established through an independently safe and authorized route.
@@ -690,7 +692,7 @@
 ### What is not validated
 - The tablet has not booted this image. No live display, touch, USB, ADB, partition, TEE, Keymaster, Gatekeeper or decryption behavior has been observed.
 - The bootloader remains reported as locked and secure. No non-writing boot route is established.
-- The exact DTBO-to-stock-base-FDT/hardware match and the Android fstab autoformat runtime consumer remain unresolved.
+- Static DTBO external-symbol resolution against the embedded base FDT is complete (44/44). Runtime bootloader application and physical panel/touch selection remain unresolved; the Android fstab autoformat token has been removed and CI-guarded.
 - A successful CI build is not evidence that this recovery image can be started on the tablet or that it can decrypt /data.
 
 ### Stop condition
