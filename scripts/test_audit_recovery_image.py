@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_init_imports, validate_mtk_init_config, validate_service_config
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config
 
 
 def align4(value):
@@ -323,6 +323,32 @@ class MtkInitValidationTests(unittest.TestCase):
             self.valid + "\nvendor.sys.listeners.registered"
         )
         self.assertIn("Qualcomm TEE-listener trigger remains in the MTK init file", errors)
+
+
+class RecoveryServiceAndPropertyTests(unittest.TestCase):
+    def test_recovery_service_points_to_expected_binary(self):
+        self.assertEqual(
+            validate_recovery_service_config("service recovery /sbin/recovery\\n    class main"),
+            [],
+        )
+
+    def test_wrong_recovery_binary_is_reported(self):
+        errors = validate_recovery_service_config("service recovery /system/bin/recovery")
+        self.assertTrue(any("/sbin/recovery" in error for error in errors))
+
+    def test_required_board_properties(self):
+        props = "ro.boot.hardware=mt8168\\nro.board.platform=mt8168\\n"
+        self.assertEqual(validate_recovery_properties(props), [])
+
+    def test_wrong_or_missing_board_property_is_reported(self):
+        props = "ro.boot.hardware=mt8168\\nro.board.platform=mt6893\\n"
+        errors = validate_recovery_properties(props)
+        self.assertIn("ro.board.platform=mt8168 missing from recovery properties", errors)
+
+    def test_property_substring_does_not_satisfy_exact_match(self):
+        props = "xro.boot.hardware=mt8168\\nro.board.platform=mt8168"
+        errors = validate_recovery_properties(props)
+        self.assertIn("ro.boot.hardware=mt8168 missing from recovery properties", errors)
 
 
 if __name__ == "__main__":
