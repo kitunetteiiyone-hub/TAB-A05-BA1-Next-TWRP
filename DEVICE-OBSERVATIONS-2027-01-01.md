@@ -121,3 +121,14 @@ Evidence classification: **source-configured AUO driver** (directly observed in 
 ### Clarification on the other KD-named LCM source
 
 A broader path check also found `kd101n92_45ni_a003_dsi/kd101n92_45ni_a003_dsi.c` in the referenced kernel tree. It registers `mediatek,kd101n92_45ni_a003_dsi`, which is not the same compatible string as the recovery DTBO's `mediatek,kd_wuxga_incell_dsi`. The a05ba defconfig still selects only `auo_wuxga_incell_dsi` through `CONFIG_CUSTOM_KERNEL_LCM`. Do not conflate the separate KD101N92 driver with a KD WUXGA-incell driver or use its presence as proof of the fitted panel.
+
+
+## UBSan runtime size-candidate dependency check — 2027-01-01
+
+The 2,924,944-byte uncompressed ramdisk file `sbin/libclang_rt.ubsan_standalone-aarch64-android.so` was checked against the ELF dynamic dependencies in the extracted CI #51 ramdisk.
+
+- The ramdisk contains 150 ELF files in the expanded inventory (the earlier automated audit's 85 count is its recursively resolved dependency-object count, not the raw ELF file count).
+- Both `sbin/libkeymaster3device.so` and `vendor/lib64/libkeymaster3device.so` list `libclang_rt.ubsan_standalone-aarch64-android.so` in their direct `DT_NEEDED` entries.
+- The Keymaster shared objects also have an undefined `__ubsan_handle_cfi_check_fail_abort` symbol, which the runtime provides.
+
+Conclusion: the large UBSan runtime is **not an unused-file removal candidate** under the current Keymaster build. Removing it without changing and validating the Keymaster build would break a declared runtime dependency. Keep it. Any future size reduction should target components only after their complete dynamic/static dependency and boot-time role have been checked.
