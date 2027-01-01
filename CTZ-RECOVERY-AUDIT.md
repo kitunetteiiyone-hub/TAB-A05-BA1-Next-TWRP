@@ -654,3 +654,21 @@
 - The prebuilt kernel blob is 8,381,098 bytes and its embedded printable strings include `mediatek,mt8168` and `androidboot.hardware=mt8168`. The audit history records that the kernel segment hash matches the previously recorded stock kernel hash.
 - This confirms the DTBO container structure and intended index, not that the tablet's bootloader applies it, that the panel/touch hardware is an exact match, or that this prebuilt DTBO is byte-identical to a separately dumped stock DTBO. Those claims remain unverified without a trusted stock DTBO reference and runtime evidence.
 - No device-side operation or source/build configuration change was made during this inspection.
+
+## Static audit — DTBO overlay fragment and symbol-fixup inventory (2027-01-01)
+
+- Parsed the sole FDT payload in the committed DT table rather than relying only on printable strings.
+- The FDT structure contains 37 overlay fragments, plus both `/__fixups__` and `/__local_fixups__` metadata.
+- External fixups reference base-tree symbols such as `odm`, `pio`, `afe`, `adsp_pcm`, `i2c0`–`i2c3`, `touch`, `ssusb`, `mmc0` and PMIC regulator symbols. This is an overlay intended to be resolved against a compatible base FDT symbol table; the standalone DTBO alone cannot prove that all target symbols exist in the actual runtime base tree.
+- The display overlay includes two alternative panel compatibles: `mediatek,auo_wuxga_incell_dsi` and `mediatek,kd_wuxga_incell_dsi`. The touch overlay includes `mediatek,cap_touch` and `novatek,NVT-ts` nodes. Their presence does not establish which panel or touch controller is fitted/enabled on this specific tablet.
+- The FDT has a non-empty fixup inventory and the expected fragment structure. The table's single entry ID 0 agrees with the configured `androidboot.dtbo_idx=0`.
+- Remaining gap: no trusted stock DTBO dump or live base-FDT symbol inventory is available in the current evidence set. Exact overlay-to-device matching and successful bootloader application remain unverified.
+
+## Static audit — factory fstab exposure and init mount-path inventory (2027-01-01)
+
+- The packaged `/fstab.mt8168` and `/etc/recovery.fstab` are identical (same Git blob) and contain a `/factory` ext4 entry with `wait,check,autoformat`.
+- The separate `/etc/twrp.fstab` entry for `/factory` contains only `flags=display=factory`; it does not declare `wipeingui`, `formattable`, or an explicit format action.
+- The main `init.rc` contains no `mount_all` command; its only occurrence of the word `factory` is a comment describing property loading after filesystem mounts. An inventory of all nine packaged recovery `.rc` files found no `mount_all` directive or explicit reference to `fstab.mt8168` / `recovery.fstab`.
+- The Android 9 TeamWin `partition.cpp` source includes the TWRP fstab-line parser (`Process_Fstab_Line`), but the static source check does not establish every code path by which the packaged Android fstab might be consumed by init or recovery libraries.
+- Disposition: the Android fstab's `autoformat` flag remains a configuration hazard worth resolving, but current evidence does **not** demonstrate that it is executed during recovery startup. Do not treat the GUI-only TWRP entry as proof that every other consumer ignores the Android fstab. No device test or partition operation is authorized by this audit.
+- References: TeamWin Android 9 `partition.cpp`: https://github.com/TeamWin/android_bootable_recovery/blob/android-9.0/partition.cpp ; device `recovery.fstab` and `twrp.fstab` are tracked in this repository.
