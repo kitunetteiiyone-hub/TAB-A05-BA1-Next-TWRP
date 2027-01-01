@@ -927,3 +927,19 @@ The tablet remains reported with bootloader locked, verified boot green, and ADB
 ### Next read-only step
 
 Enumerate `/dev/root`, `/dev/block`, `/sys/block`, `/sys/class/block`, and `/sys/dev/block` with the remote wildcard quoted inside the complete `adb shell '...'` argument so that Mac zsh cannot expand it. Capture device-node major/minor and match it to sysfs block-device links. Do not write to, remount, or alter any block device.
+
+
+## Device-mapper sysfs enumeration checkpoint (2027-01-02)
+
+A read-only ADB command enumerated the visible block and sysfs paths.
+
+- Block nodes `/dev/block/dm-0`, `dm-1`, and `dm-2` exist with major/minor numbers 253:0, 253:1, and 253:2 respectively.
+- `/sys/dev/block/253:0`, `253:1`, and `253:2` resolve to the virtual block devices dm-0, dm-1, and dm-2.
+- The previously observed mount table identifies dm-1 as `/vendor` and dm-2 as `/data`. dm-0 is therefore a plausible candidate for the root filesystem mapping, but no direct mount-table association between dm-0 and `/` has yet been demonstrated.
+- `/dev/root` does not exist as a device node in the inspected `/dev` namespace, although `/proc/mounts` and `df` identify the root filesystem source label as `/dev/root`. Treat that label as the filesystem's reported source string, not proof of a corresponding node.
+- The first sysfs enumeration did not expose readable `dev`, `uevent`, `dm/name`, or `slaves` contents through its conditional checks. The actual sysfs directories and permissions need direct inspection.
+- The Mac-side zsh wildcard issue was avoided by quoting the full remote shell command. No partition or filesystem writes were performed.
+
+### Next read-only inspection
+
+Inspect the direct sysfs target directories for dm-0/dm-1/dm-2, including their `dev`, `uevent`, `dm/name`, `dm/uuid`, and `slaves` entries; inspect the corresponding `/sys/dev/block/253:x` targets and block-node metadata. If device-mapper slave data remains unavailable, retain dm-0 as an unconfirmed root candidate rather than infer a physical backing partition. Continue to preserve the locked/green boot state and do not remount or write any filesystem.
