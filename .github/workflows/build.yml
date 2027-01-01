@@ -38,6 +38,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: workspace/device/sts/a05ba
+          persist-credentials: false
 
       # This cleanup is retained from the original workflow because Android
       # source sync/build needs substantially more disk space than a normal job.
