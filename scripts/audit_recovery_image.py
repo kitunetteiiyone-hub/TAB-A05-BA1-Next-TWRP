@@ -142,6 +142,26 @@ def unpack_newc(data, root):
     return entries
 
 
+
+def extract_service_stanza(lines, service_name, executable):
+    """Return one init service stanza with real newline separators, or None."""
+    declaration = f"service {service_name} {executable}"
+    start = next(
+        (i for i, line in enumerate(lines) if line.strip() == declaration),
+        None,
+    )
+    if start is None:
+        return None
+    end = next(
+        (
+            i for i in range(start + 1, len(lines))
+            if lines[i].startswith("service ") or lines[i].startswith("on ")
+        ),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
+
+
 def dynamic_info(path):
     proc = subprocess.run(
         ["readelf", "-d", str(path)],
@@ -391,13 +411,9 @@ def main():
         }
         init_lines = init_rc.splitlines()
         for service_name, executable in service_specs.items():
-            start = next((i for i, line in enumerate(init_lines)
-                          if line.strip() == f"service {service_name} {executable}"), None)
-            if start is None:
+            stanza = extract_service_stanza(init_lines, service_name, executable)
+            if stanza is None:
                 raise SystemExit(f"FAIL: missing service declaration: {service_name}")
-            end = next((i for i in range(start + 1, len(init_lines))
-                        if init_lines[i].startswith("service ") or init_lines[i].startswith("on ")), len(init_lines))
-            stanza = "\n".join(init_lines[start:end])
             if "seclabel u:r:recovery:s0" not in stanza:
                 raise SystemExit(f"FAIL: unexpected service label for {service_name}")
         for service in ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"):
