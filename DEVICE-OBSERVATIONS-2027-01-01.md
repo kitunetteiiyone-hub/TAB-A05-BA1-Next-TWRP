@@ -99,3 +99,20 @@ The successful CI #51 artifact was downloaded and inspected as a static file. No
 - CI #51 image segment sizes, hashes, ramdisk inventory and panel-node strings: directly verified from the downloaded build artifact.
 - Physical panel variant and recovery display operation: unverified.
 - Next useful source-only check: inspect the matching kernel panel driver and its probe/selection logic for these two compatible strings, then correlate any available stock runtime log/property evidence. Do not infer physical selection from compatible-string presence alone.
+
+
+## Matching kernel LCM configuration source review — 2027-01-01
+
+The public kernel source referenced by this repository's README was inspected at `coara-chocomaru/mt8168_a05ba_kernel` (the checked repository tree includes the MT8168 4.14 source).
+
+- `arch/arm64/configs/a05ba_defconfig` sets `CONFIG_MTK_LCM=y` and `CONFIG_CUSTOM_KERNEL_LCM="auo_wuxga_incell_dsi"`.
+- The same defconfig leaves `CONFIG_MTK_LCM_DEVICE_TREE_SUPPORT` unset (disabled).
+- `drivers/misc/mediatek/lcm/Makefile` selects the driver directory from `CONFIG_CUSTOM_KERNEL_LCM`.
+- `drivers/misc/mediatek/lcm/mt65xx_lcm_list.c` includes `auo_wuxga_incell_dsi_lcm_drv` under `#if defined(AUO_WUXGA_INCELL_DSI)`.
+- The source file `drivers/misc/mediatek/lcm/auo_wuxga_incell_dsi/auo_wuxga_incell_dsi.c` registers the compatible `mediatek,auo_wuxga_incell_dsi`. A matching `kd_wuxga_incell_dsi` LCM driver directory/source was not found in the checked kernel repository tree.
+
+### Interpretation
+
+This is stronger software-configuration evidence in favor of the AUO LCM path than the mere presence of both compatible strings in the recovery DTBO. The kernel defconfig explicitly selects the AUO driver, while its LCM device-tree-support option is disabled. The KD panel node in the DTBO therefore cannot by itself be treated as proof that the kernel selects or uses a KD driver.
+
+Evidence classification: **source-configured AUO driver** (directly observed in the public kernel source); **physical AUO panel fitted** (not directly verified); **runtime driver binding and recovery display operation** (unverified). The public kernel source is a referenced source repository, not independently proven here to be byte-for-byte the exact source revision used to produce the prebuilt kernel. Keep the physical panel identity formally unresolved until matching stock runtime evidence or a physical module identifier is available.
