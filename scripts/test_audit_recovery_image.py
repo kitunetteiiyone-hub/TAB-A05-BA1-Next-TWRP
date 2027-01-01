@@ -248,8 +248,8 @@ class InitImportValidationTests(unittest.TestCase):
 
     def test_all_imports_and_targets_resolve(self):
         main_init = (
-            "import /init.recovery.usb.rc\\n"
-            "import /init.recovery.${ro.hardware}.rc\\n"
+            "import /init.recovery.usb.rc\n"
+            "import /init.recovery.${ro.hardware}.rc\n"
         )
         self.assertEqual(
             validate_init_imports(main_init, self.expected, self.entries, "mt8168"),
@@ -268,7 +268,7 @@ class InitImportValidationTests(unittest.TestCase):
     def test_missing_import_target_is_reported(self):
         entries = {"init.recovery.usb.rc": 0}
         main_init = (
-            "import /init.recovery.usb.rc\\n"
+            "import /init.recovery.usb.rc\n"
             "import /init.recovery.${ro.hardware}.rc"
         )
         errors = validate_init_imports(main_init, self.expected, entries, "mt8168")
@@ -276,8 +276,8 @@ class InitImportValidationTests(unittest.TestCase):
 
     def test_stale_import_is_reported(self):
         main_init = (
-            "import /init.recovery.usb.rc\\n"
-            "import /init.recovery.${ro.hardware}.rc\\n"
+            "import /init.recovery.usb.rc\n"
+            "import /init.recovery.${ro.hardware}.rc\n"
             "import /init.recovery.logd.rc"
         )
         errors = validate_init_imports(
