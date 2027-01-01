@@ -31,10 +31,19 @@ REQUIRED = CORE_ELFS + [
     "sbin/ld.config.txt",
     "sbin/linker64",
     "sbin/permissive.sh",
+    "init.rc",
+    "init.recovery.ldconfig.rc",
+    "init.recovery.mksh.rc",
+    "init.recovery.usb.rc",
     "init.recovery.service.rc",
+    "init.recovery.vold_decrypt.rc",
+    "init.recovery.vold_decrypt.keymaster-3-0.rc",
+    "init.recovery.vold_decrypt.hwservicemanager.rc",
+    "init.recovery.vold_decrypt.servicemanager.rc",
     "ueventd.mt8168.rc",
     "prop.default",
     "plat_hwservice_contexts",
+    "vendor/manifest.xml",
 ]
 SEARCH_DIRS = ["sbin", "system/lib64", "vendor/lib64", "odm/lib64"]
 START_ELFS = CORE_ELFS
@@ -128,7 +137,41 @@ def main():
                 "FAIL: required ramdisk entries missing: " + ", ".join(missing)
             )
 
+        main_init = (root / "init.rc").read_text(errors="replace")
+        expected_imports = (
+            "/init.recovery.ldconfig.rc",
+            "/init.recovery.mksh.rc",
+            "/init.recovery.usb.rc",
+            "/init.recovery.service.rc",
+            "/init.recovery.vold_decrypt.rc",
+            "/init.recovery.\u0024{ro.hardware}.rc",
+        )
+        for import_path in expected_imports:
+            if f"import {import_path}" not in main_init:
+                raise SystemExit(f"FAIL: missing init import: {import_path}")
+            resolved = import_path.replace("\u0024{ro.hardware}", "mt8168").lstrip("/")
+            if resolved not in entries:
+                raise SystemExit(f"FAIL: init import target missing from ramdisk: {resolved}")
+        for stale_import in ("/init.recovery.logd.rc", "/init.recovery.nano.rc"):
+            if f"import {stale_import}" in main_init:
+                raise SystemExit(f"FAIL: stale optional init import remains: {stale_import}")
+
+        vold_init = (root / "init.recovery.vold_decrypt.rc").read_text(errors="replace")
+        for fragment in (
+            "/init.recovery.vold_decrypt.keymaster-3-0.rc",
+            "/init.recovery.vold_decrypt.hwservicemanager.rc",
+            "/init.recovery.vold_decrypt.servicemanager.rc",
+        ):
+            if f"import {fragment}" not in vold_init or fragment.lstrip("/") not in entries:
+                raise SystemExit(f"FAIL: vold-decrypt import missing: {fragment}")
+
+        usb_init = (root / "init.recovery.usb.rc").read_text(errors="replace")
+        if "on property:sys.usb.config=adb && property:sys.usb.configfs=1" not in usb_init or "start adbd" not in usb_init:
+            raise SystemExit("FAIL: recovery ADB USB startup trigger missing")
+
         init_rc = (root / "init.recovery.mt8168.rc").read_text(errors="replace")
+        if "symlink /vendor/manifest.xml /system_root/system/manifest.xml" not in init_rc:
+            raise SystemExit("FAIL: MTK init does not hand off the vendor VINTF manifest")
         expected_trigger = (
             "on property:init.svc.hwservicemanager=running && property:crypto.ready=1"
         )
@@ -155,6 +198,13 @@ def main():
         boot_cmdline = (cmdline + b" " + extra_cmdline).decode("ascii", "replace")
         if not re.search(r"(?:^|\s)androidboot.hardware=mt8168(?:\s|$)", boot_cmdline):
             raise SystemExit("FAIL: androidboot.hardware=mt8168 missing from boot image command line")
+        if not re.search(r"(?:^|\s)androidboot.selinux=permissive(?:\s|$)", boot_cmdline):
+            raise SystemExit("FAIL: recovery SELinux permissive boot argument missing")
+
+        vendor_manifest = (root / "vendor/manifest.xml").read_text(errors="replace")
+        for hal in ("android.hardware.keymaster", "android.hardware.gatekeeper"):
+            if hal not in vendor_manifest:
+                raise SystemExit(f"FAIL: vendor VINTF manifest missing {hal}")
 
         hwservice_contexts = (root / "plat_hwservice_contexts").read_text(errors="replace")
         for interface in (
@@ -219,7 +269,7 @@ def main():
         f"PASS: recovery.img size={size}; ramdisk entries={len(entries)}; "
         f"recursive ELF objects={len(visited)}"
     )
-    print("PASS: crypto HALs, core recovery services, TrustZone rule and linker configuration present")
+    print("PASS: MTK HAL closure, HIDL/VINTF, init imports, ADB path, TrustZone rule and boot properties present")
 
 
 if __name__ == "__main__":
