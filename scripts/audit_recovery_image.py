@@ -172,9 +172,13 @@ def validate_service_config(lines, service_specs, required_starts):
             errors.append(f"missing service declaration: {service_name}")
         elif "seclabel u:r:recovery:s0" not in stanza:
             errors.append(f"unexpected service label for {service_name}")
-    joined = "\\n".join(lines)
+    commands = {
+        line.split("#", 1)[0].strip()
+        for line in lines
+        if line.strip() and not line.lstrip().startswith("#")
+    }
     for command in required_starts:
-        if command not in joined:
+        if command not in commands:
             errors.append(f"missing service start command: {command}")
     return errors
 
