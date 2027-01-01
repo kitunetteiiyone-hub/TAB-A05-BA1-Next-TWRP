@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
 
 
 def align4(value):
@@ -429,6 +429,52 @@ class UsbInitValidationTests(unittest.TestCase):
         )
         errors = validate_usb_init_config(text)
         self.assertIn("recovery ADB USB startup trigger missing", errors)
+
+
+class VoldImportValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.required = (
+            "/init.recovery.vold_decrypt.keymaster-3-0.rc",
+            "/init.recovery.vold_decrypt.hwservicemanager.rc",
+        )
+        self.entries = {
+            "init.recovery.vold_decrypt.keymaster-3-0.rc": 0,
+            "init.recovery.vold_decrypt.hwservicemanager.rc": 0,
+        }
+        self.config = (
+            "import /init.recovery.vold_decrypt.keymaster-3-0.rc\n"
+            "import /init.recovery.vold_decrypt.hwservicemanager.rc"
+        )
+
+    def test_all_vold_imports_resolve(self):
+        self.assertEqual(validate_vold_imports(self.config, self.required, self.entries), [])
+
+    def test_missing_vold_import_is_reported(self):
+        text = "import /init.recovery.vold_decrypt.keymaster-3-0.rc"
+        errors = validate_vold_imports(text, self.required, self.entries)
+        self.assertIn(
+            "vold-decrypt import missing: /init.recovery.vold_decrypt.hwservicemanager.rc",
+            errors,
+        )
+
+    def test_missing_vold_import_target_is_reported(self):
+        entries = {"init.recovery.vold_decrypt.keymaster-3-0.rc": 0}
+        errors = validate_vold_imports(self.config, self.required, entries)
+        self.assertIn(
+            "vold-decrypt import target missing: /init.recovery.vold_decrypt.hwservicemanager.rc",
+            errors,
+        )
+
+    def test_commented_vold_import_is_rejected(self):
+        text = (
+            "# import /init.recovery.vold_decrypt.keymaster-3-0.rc\n"
+            "import /init.recovery.vold_decrypt.hwservicemanager.rc"
+        )
+        errors = validate_vold_imports(text, self.required, self.entries)
+        self.assertIn(
+            "vold-decrypt import missing: /init.recovery.vold_decrypt.keymaster-3-0.rc",
+            errors,
+        )
 
 
 if __name__ == "__main__":
