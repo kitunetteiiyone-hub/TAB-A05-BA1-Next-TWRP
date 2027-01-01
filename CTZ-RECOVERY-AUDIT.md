@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01):** CI run #45 succeeded on commit `8ad8ebe8cd61ef92957cc47b7460d40d87ecde39`. The generated `recovery.img` is 16,777,216 bytes (exactly 16 MiB) with SHA-256 `ca5040e21151641f4e63d5528cd553b5fe375f7d830096afa245a57ca75fdfcb`. The automated image audit passed: 507 ramdisk entries, 85 recursively resolved ELF objects, `/factory` absent from autoformat/wipeable configurations, and all 44/44 external recovery-DTBO fixups resolved against 186 base-FDT symbols. The artifact was uploaded successfully (artifact ID `18391293961`, retained until 2027-01-15). This validates the static image checks and build only; runtime DTBO application, physical panel/touch selection, TEE/HAL behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
+> **Current status (2027-01-01):** Latest successful build is CI run #48 on config commit `635c7ce433678c7917b26191b835c7604564a9ad`. The generated `recovery.img` is 16,777,216 bytes (exactly 16 MiB; no spare partition margin), SHA-256 `3b52cedd92d5d88145b47a17c866b20e4826bfd4af59ac9bffba6f8d5477bcc1`. The automated image audit passed: 507 ramdisk entries, 85 recursively resolved ELF objects, MTK HAL/HIDL/VINTF/init/ADB/TrustZone checks, `/factory` protection, and all 44/44 external recovery-DTBO fixups resolved against 186 base-FDT symbols. Artifact ID `18396868019` was uploaded (ZIP SHA-256 `0825c0ffafeb84fec62878f136b6d4bc4715deb7564619d0d6be3372106557f0`) and is retained until 2027-01-15 11:00:23 UTC. This validates the static image checks and build only; runtime DTBO application, physical panel/touch selection, TEE/HAL behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -831,3 +831,19 @@ A comparison of the live Android properties, the current build configuration, an
 The change is committed as `635c7ce433678c7917b26191b835c7604564a9ad`. GitHub Actions run #48 was queued for this commit when recorded.
 
 These are configuration corrections supported by the stock runtime output and the public device-tree baseline. The build result is still pending, and none of these changes has been runtime-validated inside TWRP. In particular, the selected transform has not yet been tested with recovery input events; do not report touch operation as confirmed.
+
+
+
+## CI build #48 — CTZ configuration build (2027-01-01)
+
+- Workflow run: [#48](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53126917352)
+- Config/device-tree commit: `635c7ce433678c7917b26191b835c7604564a9ad`
+- Workflow build job: completed successfully; all 17 job steps succeeded.
+- End-to-end observed duration: approximately 19 minutes 50 seconds; `mka recoveryimage` step: approximately 13 minutes 10 seconds.
+- `recovery.img`: 16,777,216 bytes (exactly the 16 MiB recovery partition limit).
+- `recovery.img` SHA-256: `3b52cedd92d5d88145b47a17c866b20e4826bfd4af59ac9bffba6f8d5477bcc1`.
+- Artifact: `CTZ-TWRP-recovery-635c7ce433678c7917b26191b835c7604564a9ad`; artifact ID `18396868019`; ZIP size 16,677,284 bytes.
+- Artifact ZIP SHA-256: `0825c0ffafeb84fec62878f136b6d4bc4715deb7564619d0d6be3372106557f0`.
+- Artifact expiry: 2027-01-15 11:00:23 UTC.
+- Audit output: 507 ramdisk entries, 85 recursive ELF objects; MTK HAL closure, HIDL/VINTF, init imports, ADB path, TrustZone rule and boot properties present; `/factory` is not autoformatted and is not wipeable/formattable in the TWRP fstab; all 44 DTBO external fixups resolve against 186 base symbols.
+- Interpretation: this is another successful reproducible CI build and static audit. It does not establish that the image boots on the tablet or that any hardware/TEE/decryption function works at runtime.
