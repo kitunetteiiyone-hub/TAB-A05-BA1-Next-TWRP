@@ -6,9 +6,10 @@ This repository contains a source-built TWRP recovery image and a static compati
 
 ## Current status
 
-- The latest confirmed successful recovery build is CI run #44 from the maintained work branch.
+- The latest confirmed successful recovery build is CI run #45 from the maintained work branch.
 - The image is exactly 16 MiB, equal to the reported recovery partition capacity; there is no size margin.
-- Run #44 image SHA-256: `3e477801edb6bf7f467ba709d81bea6d05af34cab92ca2ec89b16ca30268ba5a` ([build log](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53112480336)).
+- Run #45 image SHA-256: `ca5040e21151641f4e63d5528cd553b5fe375f7d830096afa245a57ca75fdfcb` ([build log](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53114525309)).
+- The automated audit passed: 507 ramdisk entries, 85 ELF objects, `/factory` non-formatting checks, and 44/44 embedded base-FDT / recovery-DTBO fixup resolution.
 - No on-device boot, recovery flash, bootloader unlock, root, display/touch/USB validation, TEE test, or /data decryption test has been completed.
 - The tablet's bootloader was reported as locked and secure. No safe, verified non-writing boot route is established.
 - The image must not be treated as ready to flash.
