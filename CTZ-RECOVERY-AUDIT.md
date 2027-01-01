@@ -336,3 +336,23 @@
 - [ ] Establish runtime linker, HIDL registration, SELinux and FDE decryption behavior through an independently verified safe boot route.
 
 - 2027-01-01: Recursive static ELF audit found no unresolved ordinary shared-library dependency across 26 reached ELF objects. Runtime loading and Keymaster activation remain unverified. No source, image, or tablet state was changed.
+
+
+## Static audit — Keymaster activation trigger platform mismatch (2027-01-01)
+
+### New high-priority concern
+- The only device-specific start trigger found for `keymaster-3-0`, `gatekeeper-1-0`, and `servicemanager` is `on property:vendor.sys.listeners.registered=true`.
+- The extracted recovery image contains no `qseecomd` executable or QSEE service. It is a MediaTek MT8168 recovery image; the relevant vendor security library visible in the ramdisk is `libtz_uree.so`.
+- The extracted `vendor_property_contexts` file is an empty placeholder, and no text init/property file in the ramdisk sets `vendor.sys.listeners.registered`.
+- AOSP Qualcomm device init files use `vendor.sys.listeners.registered` as a wait condition specifically around qseecomd/TEE-listener initialization (example: https://android.googlesource.com/device/google/crosshatch/+/master/init.hardware.rc). This is evidence that the property is strongly associated with a Qualcomm QSEE initialization pattern; it is **not** proof that MediaTek cannot set it by another route.
+- No property setter was identified in the CTZ device-tree text files or the checked TeamWin recovery repositories. A proprietary binary could still set it, but none of the visible CTZ recovery init fragments starts a QSEE daemon.
+- Consequence if the property never becomes true: the device-specific Keymaster and Gatekeeper service declarations remain `disabled`; the recovery's `hwservicemanager` is started separately, but the service declarations will not be started by this trigger. This would likely prevent the intended native crypto HAL from registering.
+- Disposition: **high-priority suspected activation bug**, not yet confirmed. Do not blindly replace the trigger with `on init` or `crypto.ready=1`: the correct MTK TEE readiness condition and required service ordering must be established first. No source edit was made.
+
+### Next research steps
+- [ ] Inspect the exact MTK Keymaster 3.0 implementation and its dynamic-loading strings/imports for UREE/TEE dependencies.
+- [ ] Check the stock TAB-A05-BA1 vendor init files and property context for any legitimate setter of `vendor.sys.listeners.registered` or an MTK-specific readiness property.
+- [ ] Determine the intended startup order for `hwservicemanager`, `servicemanager`, Keymaster and Gatekeeper from the Android 9 TWRP source and MTK implementation.
+- [ ] Only then make a narrow init trigger correction, rebuild, and validate image size and ramdisk contents. Runtime service registration remains unprovable without a safe boot path.
+
+- 2027-01-01: Found a likely Qualcomm-specific property trigger in the MTK recovery init. Classified as a high-priority suspected activation bug and left unchanged pending evidence of the correct MediaTek readiness condition.
