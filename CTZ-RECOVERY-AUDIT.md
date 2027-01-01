@@ -994,3 +994,45 @@ A further read-only check used `/proc/self/mountinfo` and `stat`.
 ### Next investigation
 
 Cross-check read-only boot properties related to AVB/verity and locate stock fstab files under the visible `/vendor/etc` and `/system/etc` trees. This may show whether the system partition is configured for dm-verity/AVB and how Android expects it to be mounted. Preserve the distinction between configuration evidence and direct runtime mapping evidence; no remount or block-device access is required.
+
+
+## AVB state and recovery-only fstab interpretation (2027-01-02)
+
+The normal Android session reported these read-only boot properties:
+
+- `ro.boot.avb_version=1.1`
+- `ro.boot.vbmeta.avb_version=1.1`
+- `ro.boot.vbmeta.device_state=locked`
+- `ro.boot.vbmeta.digest=c799897fb0275983156e1334c9c2372f0fab7e476eac9911bbec55c1a4fe9b84`
+- `ro.boot.vbmeta.hash_alg=sha256`
+- `ro.boot.vbmeta.invalidate_on_error=yes`
+- `ro.boot.vbmeta.size=6208`
+- `ro.boot.verifiedbootstate=green`
+- `ro.boot.veritymode=enforcing`
+- `ro.build.system_root_image=true`
+
+The stock `/vendor/etc/fstab.mt8168` contains:
+`/dev/block/platform/bootdevice/by-name/system / ext4 ro wait,recoveryonly`
+and a vendor entry also marked `recoveryonly`. Neither entry has an explicit `verify` or `avb` flag.
+
+### Important fstab qualification from Android 9 source
+
+The Android 9 AOSP `fs_mgr_mount_all()` implementation explicitly skips entries carrying `MF_RECOVERYONLY` during normal `mount_all` processing. The `recoveryonly` flag is parsed as a distinct fs_mgr flag. Therefore, the system-to-root line in this particular vendor fstab must **not** be treated as proof of how the normal Android boot mounted the live root filesystem. It is a recovery-only fstab entry in the normal mount_all path; the actual Android root mount path must be established from the relevant boot/init configuration or bootloader/kernel path.
+- Android 9 flag parsing: https://android.googlesource.com/platform/system/core/+/android-9.0.0_r12/fs_mgr/fs_mgr_fstab.cpp
+- Android fs_mgr mount_all skip for MF_RECOVERYONLY: https://android.googlesource.com/platform/system/core/+/429502d4da13efc904c23e820280e18bc3897e8e/fs_mgr/fs_mgr.c
+
+### Interpretation
+
+- AVB-related properties, locked device state, and green verified-boot state are directly observed. `veritymode=enforcing` is also directly observed.
+- AOSP documentation describes AVB as the Verified Boot implementation for Android 8.0+ and dm-verity as the mechanism that can continuously verify large filesystem partitions. These facts make verified system storage a material constraint, but the current evidence does not reveal dm-0's target type or its underlying slave device.
+- The root mount is confirmed as dm-0 (major:minor 253:0) by mountinfo/stat. The system by-name link resolves to mmcblk0p28. Their exact backing relationship is still unproven because dm sysfs internals are inaccessible to ADB shell.
+- Do not infer from the recovery-only fstab line that normal Android uses fs_mgr's `avb` or `verify` fstab flag for this root mount. Do not modify or remount the system filesystem.
+
+AOSP background references:
+- https://source.android.com/docs/security/features/verifiedboot
+- https://source.android.com/docs/security/features/verifiedboot/avb
+- https://source.android.com/docs/security/features/verifiedboot/dm-verity
+
+### Next read-only inspection
+
+Inspect the live root's accessible `/init.rc`, any `/init.mt8168.rc` or root-level fstab candidates, plus read-only init/boot properties that might identify an early root mount source. Specifically distinguish a bootloader/kernel-provided system-as-root mount from a recovery fstab entry. No bootloader, vbmeta, boot, system, or data changes.
