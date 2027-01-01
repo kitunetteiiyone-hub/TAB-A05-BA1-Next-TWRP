@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   cpio-unit-tests:
@@ -29,3 +30,16 @@ jobs:
 
       - name: Compile audit modules
         run: python -m py_compile scripts/audit_recovery_image.py scripts/test_audit_recovery_image.py
+
+      - name: Download previously built CTZ recovery artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: CTZ-TWRP-recovery-8abf7bf098a9fbeb2db3accf98ad74dfdb4ac96c
+          path: audited-artifact
+          repository: ${{ github.repository }}
+          run-id: 53138784350
+          github-token: ${{ github.token }}
+
+      - name: Run static audit against existing recovery image
+        run: |
+          python scripts/audit_recovery_image.py audited-artifact/workspace/out/target/product/a05ba/recovery.img
