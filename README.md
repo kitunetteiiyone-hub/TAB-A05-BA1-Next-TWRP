@@ -6,13 +6,15 @@ This repository contains a source-built TWRP recovery image and a static compati
 
 ## Current status
 
-- Latest confirmed successful recovery build: CI run #46, commit `2e874d401d5cd1136a8b0007445ff51cf09f8b47`.
-- Run #46 completed all build, image-validation, ramdisk/crypto-audit, and artifact-upload steps successfully.
-- Artifact: `CTZ-TWRP-recovery-2e874d401d5cd1136a8b0007445ff51cf09f8b47` (artifact ID `18395617789`); archive size 16,678,715 bytes; retained until 2027-01-15 10:19:44 UTC.
-- Artifact ZIP SHA-256: `6c4660d17c27bec44a4e49ed44f8da84a3268538a55244428f24ad3993e8ecd0`. This is the ZIP digest, **not** the extracted `recovery.img` digest.
-- The workflow validates that `recovery.img` is non-empty and no larger than the 16 MiB recovery partition. The exact image size/hash for run #46 has not yet been independently recorded here.
-- Earlier run #45 produced a 16,777,216-byte image (exactly 16 MiB, with no margin); do not assume run #46 has the same image size or hash.
-- No on-device boot, recovery flash, bootloader unlock, root, display/touch/USB validation, TEE test, or /data decryption test has been completed.
+- Latest confirmed successful recovery build: **CI run #48**, config commit `635c7ce433678c7917b26191b835c7604564a9ad`.
+- Run #48 completed source sync, source/device-tree validation, recovery build, image validation, ramdisk/crypto audit, and artifact upload successfully.
+- The generated `recovery.img` is **16,777,216 bytes (exactly 16 MiB, with no spare partition margin)**.
+- Extracted image SHA-256: `3b52cedd92d5d88145b47a17c866b20e4826bfd4af59ac9bffba6f8d5477bcc1`.
+- Artifact: `CTZ-TWRP-recovery-635c7ce433678c7917b26191b835c7604564a9ad` (artifact ID `18396868019`); archive size 16,677,284 bytes; retained until **2027-01-15 11:00:23 UTC**.
+- Artifact ZIP SHA-256: `0825c0ffafeb84fec62878f136b6d4bc4715deb7564619d0d6be3372106557f0`. This is the ZIP digest, **not** the extracted `recovery.img` digest.
+- The static image audit passed: 507 ramdisk entries, 85 recursive ELF objects, MTK HAL/HIDL/VINTF/init/ADB/TrustZone checks, /factory protection, and all 44/44 DTBO external fixups resolved against 186 base-FDT symbols.
+- Run #48 took about 19 minutes 50 seconds end-to-end; the recovery build command itself took about 13 minutes 10 seconds. These are one-run observations, not guaranteed future durations.
+- No on-device boot, recovery flash, bootloader unlock, root, display/touch/USB validation, TEE runtime test, or /data decryption test has been completed.
 - The tablet's bootloader was observed as locked and secure. No safe, verified non-writing boot route is established.
 - The image must not be treated as ready to flash.
 
