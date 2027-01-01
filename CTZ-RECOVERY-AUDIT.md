@@ -977,3 +977,20 @@ A read-only `/proc/self/mountinfo` and `stat` inspection established the root mo
 ### Next scope
 
 The root mount is now identified as dm-0, so do not repeat mountinfo/stat checks unless new evidence contradicts them. Further read-only work should focus on (a) available non-privileged properties or logs that identify the dm-0 target and its relationship to the system partition, and (b) mapping Benesse package components/dependencies to establish what the general Android environment still needs. Do not attempt to inspect inaccessible sysfs paths by changing permissions or bypassing the shell security boundary.
+
+
+## Root mountinfo and stat cross-check (2027-01-02)
+
+A further read-only check used `/proc/self/mountinfo` and `stat`.
+
+- The root mount entry is mount ID 15, parent ID 0, major:minor `253:0`, root `/`, mountpoint `/`, filesystem `ext4`, source label `/dev/root`, and read-only.
+- The vendor mount entry is major:minor `253:1`, filesystem `ext4`, source `/dev/block/dm-1`, read-only.
+- The data mount entry is major:minor `253:2`, filesystem `ext4`, source `/dev/block/dm-2`, read-write.
+- `stat` reported device number decimal 64768 / hex `fd00` for `/`, `/system`, and `/system/product`; decimal 64769 / hex `fd01` for `/vendor`; and decimal 64770 / hex `fd02` for `/data`. These correspond exactly to major:minor 253:0, 253:1, and 253:2.
+- This independently confirms that the root filesystem is mounted from dm-0, vendor from dm-1, and data from dm-2. The five inventoried Benesse APKs in `/system/product` are on dm-0.
+- The lower-level device-mapper target type and backing block device for dm-0 are still unknown: sysfs internals are inaccessible to the current ADB shell. The system by-name entry resolves to `/dev/block/mmcblk0p28`, but that alone does not prove the dm-0 backing relationship.
+- No device state was changed.
+
+### Next investigation
+
+Cross-check read-only boot properties related to AVB/verity and locate stock fstab files under the visible `/vendor/etc` and `/system/etc` trees. This may show whether the system partition is configured for dm-verity/AVB and how Android expects it to be mounted. Preserve the distinction between configuration evidence and direct runtime mapping evidence; no remount or block-device access is required.
