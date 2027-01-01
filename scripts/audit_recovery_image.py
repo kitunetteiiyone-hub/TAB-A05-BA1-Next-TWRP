@@ -433,6 +433,7 @@ def parse_fdt_properties(data):
     strings = data[off_strings:off_strings + size_strings]
     props = {}
     stack = []
+    seen_nodes = set()
     pos = 0
     ended = False
     while pos + 4 <= len(structure):
@@ -442,7 +443,12 @@ def parse_fdt_properties(data):
             end = structure.find(b"\0", pos)
             if end < 0:
                 raise ValueError("unterminated FDT node name")
-            stack.append(structure[pos:end].decode("utf-8", "replace"))
+            node_name = structure[pos:end].decode("utf-8", "replace")
+            stack.append(node_name)
+            node_path = "/" + "/".join(part for part in stack if part)
+            if node_path in seen_nodes:
+                raise ValueError(f"duplicate FDT node path {node_path}")
+            seen_nodes.add(node_path)
             pos = align(end + 1, 4)
         elif token == 2:  # FDT_END_NODE
             if not stack:
