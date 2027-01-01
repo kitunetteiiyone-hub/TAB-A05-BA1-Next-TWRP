@@ -26,7 +26,7 @@ The default branch's scheduled relay dispatches the maintained workflow on `work
 
 - Do not apply old patches or any automatic format/wipe modifications. The unused legacy patch files have been removed from the branch tips.
 - Do not write to recovery, boot, vbmeta, or user-data partitions as part of this repository's static audit.
-- `/factory` has an unresolved Android-fstab `autoformat` consumer question. Do not test it.
+- The current recovery fstabs omit `/factory` `autoformat`, and the TWRP fstab keeps `/factory` display-only. The audit does not authorize formatting or writing to that partition.
 - Private signing material must not be committed. See [SECURITY.md](SECURITY.md) for the public-history key exposure note.
 - Do not claim TWRP, root, or data decryption works until independently and safely demonstrated.
 
