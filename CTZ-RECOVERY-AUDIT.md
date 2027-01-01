@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01; audit refreshed):** The latest successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). The current branch head is documentation-only commit `faba93ed9b0958b076f96abd320f2b4e5b157df3`; it does not have a newer build. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property, DTBO-structure and fstab-selection checks have been recorded. This is **build- and static-audit-validated only**, not tablet-tested. Exact overlay-to-device matching, the remaining Android-fstab `autoformat` consumer question, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
+> **Current status (2027-01-01; audit refreshed):** The latest successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). The current branch head is documentation-only commit `e8ca05d6e09e44e721694f6cce01c35addda2035`; it does not have a newer build. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property, DTBO-structure and fstab-selection checks have been recorded. This is **build- and static-audit-validated only**, not tablet-tested. Exact overlay-to-device matching, the remaining Android-fstab `autoformat` consumer question, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -11,7 +11,7 @@
 - Bootloader reports `unlocked: no` and `secure: yes`
 - `/data`: ext4 FDE; successful TWRP decryption/mount is not yet established
 - Work branch: `work/ctz-0101000-twrp-safety`
-- Latest successfully built image commit: `eea9adaf595f16b4c0c8d5b709424db53f068a94` (CI run #19). Current documentation branch head: `faba93ed9b0958b076f96abd320f2b4e5b157df3`.
+- Latest successfully built image commit: `eea9adaf595f16b4c0c8d5b709424db53f068a94` (CI run #19). Current documentation branch head: `e8ca05d6e09e44e721694f6cce01c35addda2035`.
 
 ## CI build #3
 
