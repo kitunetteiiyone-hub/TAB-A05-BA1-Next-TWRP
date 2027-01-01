@@ -181,6 +181,26 @@ def validate_init_imports(main_init, expected_imports, entries, hardware, stale_
 
 
 
+
+def validate_recovery_service_config(service_rc):
+    """Check that the generated init service launches the recovery binary."""
+    if "service recovery /sbin/recovery" not in service_rc:
+        return ["generated recovery service does not point to /sbin/recovery"]
+    return []
+
+
+def validate_recovery_properties(prop_default):
+    """Check the board identity properties expected by this recovery build."""
+    errors = []
+    for key, value in (
+        ("ro.boot.hardware", "mt8168"),
+        ("ro.board.platform", "mt8168"),
+    ):
+        if not re.search(rf"^{re.escape(key)}={re.escape(value)}$", prop_default, re.MULTILINE):
+            errors.append(f"{key}={value} missing from recovery properties")
+    return errors
+
+
 def validate_mtk_init_config(init_rc):
     """Return errors for MTK VINTF handoff and crypto-service readiness wiring."""
     errors = []
@@ -466,14 +486,14 @@ def main():
             raise SystemExit("FAIL: " + "; ".join(init_errors))
 
         recovery_service = (root / "init.recovery.service.rc").read_text(errors="replace")
-        if "service recovery /sbin/recovery" not in recovery_service:
-            raise SystemExit("FAIL: generated recovery service does not point to /sbin/recovery")
+        recovery_service_errors = validate_recovery_service_config(recovery_service)
+        if recovery_service_errors:
+            raise SystemExit("FAIL: " + "; ".join(recovery_service_errors))
 
         prop_default = (root / "prop.default").read_text(errors="replace")
-        if not re.search(r"^ro.boot.hardware=mt8168$", prop_default, re.MULTILINE):
-            raise SystemExit("FAIL: ro.boot.hardware=mt8168 missing from recovery properties")
-        if not re.search(r"^ro.board.platform=mt8168$", prop_default, re.MULTILINE):
-            raise SystemExit("FAIL: ro.board.platform=mt8168 missing from recovery properties")
+        property_errors = validate_recovery_properties(prop_default)
+        if property_errors:
+            raise SystemExit("FAIL: " + "; ".join(property_errors))
 
         cmdline = blob[64:64 + 512].split(b"\0", 1)[0]
         extra_cmdline = blob[608:608 + 1024].split(b"\0", 1)[0]
