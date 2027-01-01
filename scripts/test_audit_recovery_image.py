@@ -379,5 +379,22 @@ class FactoryFstabProtectionTests(unittest.TestCase):
         self.assertIn("/factory is exposed as wipeable/formattable in TWRP fstab", errors)
 
 
+    def test_commented_import_does_not_satisfy_requirement(self):
+        main_init = (
+            "# import /init.recovery.usb.rc\n"
+            "import /init.recovery.${ro.hardware}.rc"
+        )
+        errors = validate_init_imports(main_init, self.expected, self.entries, "mt8168")
+        self.assertIn("missing init import: /init.recovery.usb.rc", errors)
+
+    def test_import_name_substring_does_not_satisfy_requirement(self):
+        main_init = (
+            "import /init.recovery.usb.rc.extra\n"
+            "import /init.recovery.${ro.hardware}.rc"
+        )
+        errors = validate_init_imports(main_init, self.expected, self.entries, "mt8168")
+        self.assertIn("missing init import: /init.recovery.usb.rc", errors)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
