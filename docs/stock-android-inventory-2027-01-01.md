@@ -70,7 +70,19 @@ A fresh post-selection query on 2027-01-02 returned:
 priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
 com.android.launcher3/.Launcher
 ```
-This establishes that Android now resolves HOME to `com.android.launcher3/.Launcher` and marks the match as default. The current visible 「スタート」 screen therefore appears while Launcher3 is the selected HOME activity. The precise foreground activity/package responsible for drawing that screen has not yet been inspected; do not assume that the screen is a generic Launcher3 desktop or that a separate Benesse app is responsible until the foreground activity is queried.
+This establishes that Android now resolves HOME to `com.android.launcher3/.Launcher` and marks the match as default.
+
+While the Benesse 「スタート」 screen was visible, the user ran:
+```
+adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'
+```
+Both the resumed activity and focused application/window identified `com.android.launcher3/.Launcher`:
+- `mResumedActivity: ActivityRecord{... com.android.launcher3/.Launcher ...}`
+- `mFocusedApp` referenced the same Launcher3 ActivityRecord.
+- `mCurrentFocus` was `com.android.launcher3/com.android.launcher3.Launcher`.
+
+Thus, the currently visible 「スタート」 screen is being presented while Launcher3's own Launcher Activity is resumed and focused; no separate Benesse Activity was shown as the foreground activity in this snapshot. The exact degree of vendor customization of the Launcher3 UI is not yet known.
 
 The CPad Customize Tool displayed options for System UI normal/study mode and navigation-bar visibility. Selecting the tool from the HOME chooser opened its settings screen, not a generic launcher desktop.
 
@@ -100,13 +112,13 @@ These are recorded values only. Do not change settings merely because a value is
 1. Hardware resources are not immediately constrained by this snapshot: about 3.0 GB MemAvailable and about 11 GB free on `/data`.
 2. Google Play Store / GMS were not detected by the collector. Do not plan around Play Store availability.
 3. The existing AOSP Launcher3, browser, WebView, and DocumentsUI packages are present.
-4. HOME is now confirmed to resolve to `com.android.launcher3/.Launcher` with `isDefault=true` after Quickstep was selected. The visible Benesse 「スタート」 screen still needs foreground-activity inspection to determine which component presents it.
+4. HOME is confirmed to resolve to `com.android.launcher3/.Launcher` with `isDefault=true` after Quickstep was selected. While the Benesse 「スタート」 screen was visible, Launcher3's own Activity was the resumed and focused Activity. This demonstrates that the visible UI is presented through the Launcher3 Activity, but does not establish whether its layout/resources are vendor-customized.
 5. Security patch level is old (2021-11-05). Treat this as an offline/low-risk-use tablet unless supported updates or a modern browser/WebView are verified. Avoid entering sensitive account credentials until browser/WebView support and security are assessed.
 6. The CPad Customize Tool has broad settings/system-UI functions according to its public project documentation. For the reuse phase, inspect existing UI options without enabling device-owner, uninstall-blocking, persistent-ADB, or other privileged-management functions.
 
 ## Evidence labels
 
-- Runtime-observed: the Jan 1 inventory values and package names; Jan 2 package resolver outputs; HOME now resolves to Launcher3 with `isDefault=true`; user-visible HOME chooser labels and screen navigation.
+- Runtime-observed: the Jan 1 inventory values and package names; Jan 2 package resolver outputs; HOME resolves to Launcher3 with `isDefault=true`; while 「スタート」 is visible, `com.android.launcher3/.Launcher` is the resumed and focused Activity.
 - Source-derived: CPad Customize Tool's public documentation describes system UI/navigation and system settings customization, its built-in WebView browser, and learning/normal mode. Its CheckActivity is registered as a HOME-capable activity in the installed package dump.
-- Inferred: the selected HOME launcher and displayed Benesse Start UI may be separate layers or components; foreground activity is needed to tell.
-- Unverified: foreground activity responsible for the displayed 「スタート」 screen; installed CPad Customize Tool version; WebView version/provider health; whether browser and installer can access the modern web; Play Store/GMS absence beyond the filter patterns.
+- Inferred: Quickstep is likely the user-visible label for Launcher3 because selecting it results in Launcher3 becoming the preferred HOME and the resumed Activity; the direct label-to-package mapping was not separately queried.
+- Unverified: how much the Launcher3 UI is vendor-customized; installed CPad Customize Tool version; WebView version/provider health; whether browser and installer can access the modern web; Play Store/GMS absence beyond the filter patterns.
