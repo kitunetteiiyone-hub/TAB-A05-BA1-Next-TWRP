@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_init_imports, validate_service_config
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_init_imports, validate_mtk_init_config, validate_service_config
 
 
 def align4(value):
@@ -285,6 +285,44 @@ class InitImportValidationTests(unittest.TestCase):
             ("/init.recovery.logd.rc",),
         )
         self.assertIn("stale optional init import remains: /init.recovery.logd.rc", errors)
+
+
+class MtkInitValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.valid = "\\n".join((
+            "symlink /vendor/manifest.xml /system_root/system/manifest.xml",
+            "on property:init.svc.hwservicemanager=running && property:crypto.ready=1",
+            "start hwservicemanager",
+            "setprop crypto.ready 1",
+        ))
+
+    def test_valid_mtk_init_config(self):
+        self.assertEqual(validate_mtk_init_config(self.valid), [])
+
+    def test_missing_vintf_handoff_is_reported(self):
+        text = self.valid.replace(
+            "symlink /vendor/manifest.xml /system_root/system/manifest.xml", ""
+        )
+        errors = validate_mtk_init_config(text)
+        self.assertTrue(any("VINTF" in error or "symlink" in error for error in errors))
+
+    def test_missing_crypto_ready_trigger_is_reported(self):
+        text = self.valid.replace(
+            "on property:init.svc.hwservicemanager=running && property:crypto.ready=1", ""
+        )
+        errors = validate_mtk_init_config(text)
+        self.assertTrue(any("crypto.ready=1" in error for error in errors))
+
+    def test_missing_hwservicemanager_start_is_reported(self):
+        text = self.valid.replace("start hwservicemanager", "")
+        errors = validate_mtk_init_config(text)
+        self.assertTrue(any("start hwservicemanager" in error for error in errors))
+
+    def test_qualcomm_trigger_is_rejected(self):
+        errors = validate_mtk_init_config(
+            self.valid + "\\nvendor.sys.listeners.registered"
+        )
+        self.assertIn("Qualcomm TEE-listener trigger remains in the MTK init file", errors)
 
 
 if __name__ == "__main__":
