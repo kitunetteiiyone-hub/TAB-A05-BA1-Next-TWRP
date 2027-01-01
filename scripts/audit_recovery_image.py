@@ -145,7 +145,7 @@ def main():
             raise SystemExit("FAIL: ro.boot.hardware=mt8168 missing from recovery properties")
 
         ueventd_mtk = (root / "ueventd.mt8168.rc").read_text(errors="replace")
-        if not re.search(r"^/dev/trustzone\\s+0660\\s+system\\s+drmrpc$", ueventd_mtk, re.MULTILINE):
+        if not re.search(r"^/dev/trustzone\s+0660\s+system\s+drmrpc$", ueventd_mtk, re.MULTILINE):
             raise SystemExit("FAIL: MT8168 TrustZone ueventd permission rule missing")
 
         config = (root / "sbin/ld.config.txt").read_text(errors="replace")
@@ -199,7 +199,7 @@ def main():
         f"PASS: recovery.img size={size}; ramdisk entries={len(entries)}; "
         f"recursive ELF objects={len(visited)}"
     )
-    print("PASS: Keymaster/Gatekeeper payload and linker search configuration present")
+    print("PASS: crypto HALs, core recovery services, TrustZone rule and linker configuration present")
 
 
 if __name__ == "__main__":
