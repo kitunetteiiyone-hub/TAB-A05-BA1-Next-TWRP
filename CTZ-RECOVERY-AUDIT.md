@@ -643,3 +643,14 @@
 - No change was made for these warnings because none currently has evidence of a functional defect. Keep the exact runtime policy and charger UI behavior unverified.
 
 - 2027-01-01: Run #16 build log reviewed; warnings classified as non-fatal, with no build errors found.
+
+## Static audit — prebuilt DTBO table and selection metadata (2027-01-01)
+
+- Inspected the committed `prebuilt/dtbo.img` directly at the current branch head.
+- File size is 101,517 bytes. Its Android DT table header is structurally valid: magic `0xd7b7ab1e`, total size 101,517, header size 32, entry size 32, one entry, entries offset 32, page size 2048, version 0.
+- The sole entry has FDT payload size 101,453 bytes at offset 64, entry ID 0, revision 0; the payload begins with the standard FDT magic `0xd00dfeed`.
+- The payload strings include MT8168-related audio, display-panel, touchscreen, camera, charger and sensor compatibles, including `mediatek,auo_wuxga_incell_dsi`, `mediatek,kd_wuxga_incell_dsi` and `mediatek,cap_touch`.
+- `BoardConfig.mk` selects the committed prebuilt kernel and DTBO, sets `androidboot.dtbo_idx=0`, and enables `BOARD_INCLUDE_RECOVERY_DTBO`. The DT table's only entry is ID 0, so the static index/entry metadata is internally consistent.
+- The prebuilt kernel blob is 8,381,098 bytes and its embedded printable strings include `mediatek,mt8168` and `androidboot.hardware=mt8168`. The audit history records that the kernel segment hash matches the previously recorded stock kernel hash.
+- This confirms the DTBO container structure and intended index, not that the tablet's bootloader applies it, that the panel/touch hardware is an exact match, or that this prebuilt DTBO is byte-identical to a separately dumped stock DTBO. Those claims remain unverified without a trusted stock DTBO reference and runtime evidence.
+- No device-side operation or source/build configuration change was made during this inspection.
