@@ -533,3 +533,16 @@
 - [ ] Keep all runtime crypto and hardware operation checks pending until a safe, verified boot path exists.
 
 - 2027-01-01: Resolved the static selection path for the MT8168 ueventd file and narrowed missing optional imports using Android 9 init source. No device-side operation was performed.
+
+
+## Static audit — core recovery service dependency closure (artifact run #13, 2027-01-01)
+
+- Re-opened the exact run #13 artifact (`53096790699`, artifact `18384792350`) and extracted its 16 MiB recovery image independently.
+- Confirmed the generated `init.recovery.service.rc` is present in the actual ramdisk and declares `service recovery /sbin/recovery`; the corresponding `/sbin/recovery` executable is present.
+- Confirmed the actual ramdisk includes `/sbin/hwservicemanager`, `/sbin/servicemanager`, `/sbin/ueventd` (symlink to `/init`), `/sbin/adbd`, and `/sbin/permissive.sh`.
+- Expanded an independent ELF dependency traversal to include the Keymaster and Gatekeeper services, hwservicemanager, servicemanager, ueventd, adbd, and recovery. It reached 74 ELF objects with no unresolved ordinary `DT_NEEDED` edges in this artifact.
+- Image facts re-confirmed: 16,777,216 bytes, 2048-byte page size, 507 CPIO entries, SHA-256 `c81ca71d60aaf246cf3b1fce229a98788b386dc901ecc8c4d8ff79515564074c`.
+- Important limitation: run #13 predates the corrected MTK init trigger, so this artifact is evidence for file presence and dependency closure only. It is not evidence that the current trigger works. Run #16 is the build that must validate the corrected trigger.
+- The CI audit script has now been extended to require the core recovery service binaries and generated recovery service file, check the MT8168 hardware property and TrustZone ueventd rule, and include those executables in the recursive ELF dependency audit. This script change still needs a fresh CI run; the currently active run #16 began before the script extension.
+
+- 2027-01-01: Core recovery service closure independently checked on run #13 artifact. No tablet-side operation was performed.
