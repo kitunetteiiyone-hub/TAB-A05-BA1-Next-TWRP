@@ -893,3 +893,37 @@ A complete, unfiltered `/proc/mounts` inspection and path/capacity checks were p
 - Inspect `/proc/cmdline` and relevant read-only block sysfs metadata, if accessible.
 - Use Package Manager's `pm list packages -u -f` output to enumerate packages known to the system even when removed for user 0, and match their APK paths. A separate APK-directory inventory can supplement this.
 - Preserve the current locked/green state, Dhizuku Device Owner, Launcher3 default HOME, and all existing backups. No boot/recovery/system/data/vbmeta writes.
+
+
+## Read-only residual Benesse APK inventory and root-device inspection (2027-01-02)
+
+A subsequent ADB read-only inspection used `pm list packages -u -f` and listed APK files below the stock system app directories.
+
+### Benesse packages still represented by system APKs
+
+The package manager reported these five packages and their system APK paths, even though they had been uninstalled for user 0:
+
+- `jp.co.benesse.dcha.setupwizard` — `/system/product/app/DchaSetupWizard/DchaSetupWizard.apk`
+- `jp.co.benesse.touch.sbox` — `/system/product/app/TouchSbox/TouchSbox.apk`
+- `jp.co.benesse.dcha.systemsettings` — `/system/product/priv-app/DchaSystemSettings/DchaSystemSettings.apk`
+- `jp.co.benesse.dcha.databox` — `/system/product/app/DchaDataBox/DchaDataBox.apk`
+- `jp.co.benesse.dcha.dchaservice` — `/system/product/priv-app/DchaService/DchaService.apk`
+
+The APK inventory under `/system/app`, `/system/priv-app`, `/system/product/app`, and `/system/product/priv-app` found these five Benesse APK paths and no additional Benesse-named APK among the displayed files. `jp.co.benesse.touch.setuplogin` was not present in the package query; its earlier APK was in `/data/app`, so its absence from these system directories is consistent with the earlier removal. This inventory is bounded to the queried package names and directories; it is not a proof that no Benesse-related component exists elsewhere under a different package name.
+
+### Root block-device inspection: incomplete
+
+- The attempted command `adb shell ls -l /dev/root /dev/block/dm-*` was stopped by the Mac's local zsh with `no matches found` before the intended remote wildcard could be evaluated. It yielded no device-side evidence.
+- `readlink -f /dev/root` returned `/dev/root`. This only indicates it did not resolve through a symlink; it does not identify the underlying block-device mapping.
+- The remote `/sys/block/dm-*/dm/name` and slave-device wildcard loops found no matching paths in that invocation. The sysfs block layout still needs direct directory enumeration.
+- Reading `/proc/cmdline` as the ADB shell was denied (`Permission denied`). No permission bypass was attempted.
+
+### Interpretation
+
+The system-side app inventory now establishes that five Benesse system APKs remain under the root filesystem's `/system/product` directory. They are not a separate product partition: the previous complete mount table and `df` evidence showed `/`, `/system`, and `/system/product` all on the same read-only `/dev/root` ext4 filesystem. This advances the physical-removal inventory but does not make physical removal possible from the current shell session.
+
+The tablet remains reported with bootloader locked, verified boot green, and ADB UID 2000. No root access, writable root filesystem, unlocked boot path, or verified safe recovery boot path has been established. No file or partition was modified.
+
+### Next read-only step
+
+Enumerate `/dev/root`, `/dev/block`, `/sys/block`, `/sys/class/block`, and `/sys/dev/block` with the remote wildcard quoted inside the complete `adb shell '...'` argument so that Mac zsh cannot expand it. Capture device-node major/minor and match it to sysfs block-device links. Do not write to, remount, or alter any block device.
