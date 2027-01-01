@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Static validation for the TAB-A05-BA1 Android 9 recovery image."""
+import argparse
+import lzma
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+PARTITION_LIMIT = 16 * 1024 * 1024
+PAGE_SIZE_EXPECTED = 2048
+REQUIRED = [
+    "sbin/android.hardware.keymaster@3.0-service",
+    "sbin/android.hardware.keymaster@3.0-impl.so",
+    "sbin/libkeymaster3device.so",
+    "sbin/libpuresoftkeymasterdevice.so",
+    "sbin/android.hardware.gatekeeper@1.0-service",
+    "sbin/android.hardware.gatekeeper@1.0-impl.so",
+    "sbin/ld.config.txt",
+    "sbin/linker64",
+]
+SEARCH_DIRS = ["sbin", "system/lib64", "vendor/lib64", "odm/lib64"]
+START_ELFS = REQUIRED[:6]
+
+
+def align(value, boundary):
+    return (value + boundary - 1) // boundary * boundary
+
+
+def unpack_newc(data, root):
+    entries = {}
+    pos = 0
+    while pos + 110 <= len(data):
+        hdr = data[pos:pos + 110]
+        if hdr[:6] not in (b"070701", b"070702"):
+            raise ValueError(f"invalid CPIO magic at offset {pos}: {hdr[:6]!r}")
+        fields = [int(hdr[6 + i * 8:14 + i * 8], 16) for i in range(13)]
+        mode, filesize, namesize = fields[1], fields[6], fields[11]
+        pos += 110
+        name = data[pos:pos + namesize - 1].decode("utf-8", "surrogateescape")
+        pos = align(pos + namesize, 4)
+        payload = data[pos:pos + filesize]
+        pos = align(pos + filesize, 4)
+        if name == "TRAILER!!!":
+            break
+        clean = name
+        while clean.startswith("./"):
+            clean = clean[2:]
+        if not clean or clean.startswith("/") or clean.startswith("../") or "/../" in clean:
+            raise ValueError(f"unsafe CPIO path: {name!r}")
+        path = root / clean
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if (mode & 0o170000) == 0o120000:
+            target = payload.decode("utf-8", "surrogateescape")
+            if not path.exists() and not path.is_symlink():
+                path.symlink_to(target)
+        elif (mode & 0o170000) == 0o100000:
+            path.write_bytes(payload)
+            path.chmod(mode & 0o777)
+        entries[clean] = mode
+    return entries
+
+
+def dynamic_info(path):
+    proc = subprocess.run(
+        ["readelf", "-d", str(path)],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if proc.returncode != 0:
+        return None
+    needed = re.findall(r"Shared library: \[(.*?)\]", proc.stdout)
+    soname = re.search(r"Library soname: \[(.*?)\]", proc.stdout)
+    return needed, soname.group(1) if soname else None
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("image", type=Path)
+    image = parser.parse_args().image
+    size = image.stat().st_size
+    if size > PARTITION_LIMIT:
+        raise SystemExit(f"FAIL: image {size} bytes exceeds {PARTITION_LIMIT}")
+    blob = image.read_bytes()
+    if blob[:8] != b"ANDROID!":
+        raise SystemExit("FAIL: Android boot image magic not found")
+
+    kernel_size, = struct.unpack_from("<I", blob, 8)
+    ramdisk_size, = struct.unpack_from("<I", blob, 16)
+    page_size, = struct.unpack_from("<I", blob, 36)
+    if page_size != PAGE_SIZE_EXPECTED:
+        raise SystemExit(f"FAIL: unexpected page size {page_size}")
+    ramdisk_offset = align(page_size + kernel_size, page_size)
+    ramdisk_end = ramdisk_offset + ramdisk_size
+    if ramdisk_end > len(blob):
+        raise SystemExit("FAIL: ramdisk segment exceeds image bounds")
+    try:
+        cpio = lzma.decompress(
+            blob[ramdisk_offset:ramdisk_end], format=lzma.FORMAT_ALONE
+        )
+    except lzma.LZMAError as exc:
+        raise SystemExit(f"FAIL: ramdisk LZMA decompression failed: {exc}")
+
+    with tempfile.TemporaryDirectory(prefix="ctz-ramdisk-") as tmp:
+        root = Path(tmp)
+        entries = unpack_newc(cpio, root)
+        missing = [path for path in REQUIRED if path not in entries]
+        if missing:
+            raise SystemExit(
+                "FAIL: required ramdisk entries missing: " + ", ".join(missing)
+            )
+
+        config = (root / "sbin/ld.config.txt").read_text(errors="replace")
+        if "namespace.default.search.paths  = /sbin" not in config:
+            raise SystemExit("FAIL: linker config does not search /sbin")
+        if "namespace.default.search.paths += /vendor/${LIB}" not in config:
+            raise SystemExit("FAIL: linker config does not search vendor libraries")
+
+        sonames = {}
+        for rel in entries:
+            path = root / rel
+            if not path.is_file() or path.is_symlink():
+                continue
+            info = dynamic_info(path)
+            if info and info[1]:
+                sonames.setdefault(info[1], []).append(rel)
+
+        queue = list(START_ELFS)
+        visited = set()
+        missing_edges = []
+        while queue:
+            rel = queue.pop(0)
+            if rel in visited:
+                continue
+            visited.add(rel)
+            info = dynamic_info(root / rel)
+            if info is None:
+                raise SystemExit(f"FAIL: required ELF is unreadable: {rel}")
+            needed, _ = info
+            for dep in needed:
+                candidates = []
+                for directory in SEARCH_DIRS:
+                    candidate = f"{directory}/{dep}"
+                    if candidate in entries and (root / candidate).exists():
+                        candidates.append(candidate)
+                if not candidates and dep in sonames:
+                    candidates = sonames[dep]
+                if not candidates:
+                    missing_edges.append((rel, dep))
+                else:
+                    candidate = candidates[0]
+                    if candidate not in visited:
+                        queue.append(candidate)
+
+        if missing_edges:
+            for source, dep in missing_edges:
+                print(f"UNRESOLVED: {source} -> {dep}", file=sys.stderr)
+            raise SystemExit("FAIL: unresolved ELF dependency edges")
+
+    print(
+        f"PASS: recovery.img size={size}; ramdisk entries={len(entries)}; "
+        f"recursive ELF objects={len(visited)}"
+    )
+    print("PASS: Keymaster/Gatekeeper payload and linker search configuration present")
+
+
+if __name__ == "__main__":
+    main()
