@@ -1,0 +1,27 @@
+name: CPIO parser unit tests
+
+on:
+  push:
+    branches:
+      - audit/cpio-parser-fix
+    paths:
+      - "scripts/audit_recovery_image.py"
+      - "scripts/test_audit_recovery_image.py"
+      - ".github/workflows/audit-cpio-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpio-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run CPIO parser unit tests
+        run: python -m unittest discover -s scripts -p "test_audit_recovery_image.py" -v
