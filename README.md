@@ -6,12 +6,14 @@ This repository contains a source-built TWRP recovery image and a static compati
 
 ## Current status
 
-- The latest confirmed successful recovery build is CI run #45 from the maintained work branch.
-- The image is exactly 16 MiB, equal to the reported recovery partition capacity; there is no size margin.
-- Run #45 image SHA-256: `ca5040e21151641f4e63d5528cd553b5fe375f7d830096afa245a57ca75fdfcb` ([build log](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53114525309)).
-- The automated audit passed: 507 ramdisk entries, 85 ELF objects, `/factory` non-formatting checks, and 44/44 embedded base-FDT / recovery-DTBO fixup resolution.
+- Latest confirmed successful recovery build: CI run #46, commit `2e874d401d5cd1136a8b0007445ff51cf09f8b47`.
+- Run #46 completed all build, image-validation, ramdisk/crypto-audit, and artifact-upload steps successfully.
+- Artifact: `CTZ-TWRP-recovery-2e874d401d5cd1136a8b0007445ff51cf09f8b47` (artifact ID `18395617789`); archive size 16,678,715 bytes; retained until 2027-01-15 10:19:44 UTC.
+- Artifact ZIP SHA-256: `6c4660d17c27bec44a4e49ed44f8da84a3268538a55244428f24ad3993e8ecd0`. This is the ZIP digest, **not** the extracted `recovery.img` digest.
+- The workflow validates that `recovery.img` is non-empty and no larger than the 16 MiB recovery partition. The exact image size/hash for run #46 has not yet been independently recorded here.
+- Earlier run #45 produced a 16,777,216-byte image (exactly 16 MiB, with no margin); do not assume run #46 has the same image size or hash.
 - No on-device boot, recovery flash, bootloader unlock, root, display/touch/USB validation, TEE test, or /data decryption test has been completed.
-- The tablet's bootloader was reported as locked and secure. No safe, verified non-writing boot route is established.
+- The tablet's bootloader was observed as locked and secure. No safe, verified non-writing boot route is established.
 - The image must not be treated as ready to flash.
 
 See the [detailed CTZ recovery audit](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/blob/work/ctz-0101000-twrp-safety/CTZ-RECOVERY-AUDIT.md).
@@ -27,7 +29,7 @@ The default branch's scheduled relay dispatches the maintained workflow on `work
 - Do not apply old patches or any automatic format/wipe modifications. The unused legacy patch files have been removed from the branch tips.
 - Do not write to recovery, boot, vbmeta, or user-data partitions as part of this repository's static audit.
 - The current recovery fstabs omit `/factory` `autoformat`, and the TWRP fstab keeps `/factory` display-only. The audit does not authorize formatting or writing to that partition.
-- Private signing material must not be committed. See [SECURITY.md](SECURITY.md) for the public-history key exposure note.
+- Private signing material must not be committed. See `SECURITY.md` for the public-history key exposure note.
 - Do not claim TWRP, root, or data decryption works until independently and safely demonstrated.
 
 ## Source references
