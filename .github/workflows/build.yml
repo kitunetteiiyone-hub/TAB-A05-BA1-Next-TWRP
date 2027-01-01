@@ -33,14 +33,14 @@ jobs:
 
     steps:
       - name: Check out CTZ device tree
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: workspace/device/sts/a05ba
 
       # This cleanup is retained from the original workflow because Android
       # source sync/build needs substantially more disk space than a normal job.
       - name: Free runner disk space
-        uses: rokibhasansagar/slimhub_actions@main
+        uses: rokibhasansagar/slimhub_actions@c2a6e4317d3de2b623ac7395b05e9d2149e8289b # pinned main
 
       - name: Install build dependencies
         run: |
@@ -58,7 +58,7 @@ jobs:
           python --version
 
       - name: Install OpenJDK 8
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: zulu
           java-version: '8'
@@ -110,7 +110,7 @@ jobs:
           git -C device/sts/a05ba rev-parse HEAD
 
       - name: Set swap space
-        uses: pierotofy/set-swap-space@master
+        uses: pierotofy/set-swap-space@fc79b3f67fa8a838184ce84a674ca12238d2c761 # pinned master
         with:
           swap-size-gb: 12
 
@@ -152,7 +152,7 @@ jobs:
           python3 device/sts/a05ba/scripts/audit_recovery_image.py "out/target/product/${PRODUCT_DEVICE}/recovery.img"
 
       - name: Upload recovery image and build records
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: CTZ-TWRP-recovery-${{ github.sha }}
           path: |
