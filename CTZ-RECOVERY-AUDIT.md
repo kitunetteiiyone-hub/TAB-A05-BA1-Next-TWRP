@@ -1036,3 +1036,32 @@ AOSP background references:
 ### Next read-only inspection
 
 Inspect the live root's accessible `/init.rc`, any `/init.mt8168.rc` or root-level fstab candidates, plus read-only init/boot properties that might identify an early root mount source. Specifically distinguish a bootloader/kernel-provided system-as-root mount from a recovery fstab entry. No bootloader, vbmeta, boot, system, or data changes.
+
+## Live init-file and fstab search checkpoint (2027-01-02)
+
+A read-only search of the running Android filesystem produced these observations:
+
+- The queried top-level paths `/init`, `/init.rc`, `/init.mt8168.rc`, `/init.hardware.rc`, and `/first_stage_ramdisk` were not reported by the shell check. This does not establish that the primary init configuration is absent: the Android 9 system-as-root layout may use `/system/etc/init/hw/init.rc`, which was not included in that top-level path check.
+- The only regular file named `fstab*` found by the bounded search under `/` was `/vendor/etc/fstab.mt8168`.
+- The inspected vendor init files include `/vendor/etc/init/hw/init.mt8168.rc`, `meta_init.rc`, `factory_init.rc`, and `multi_init.rc`.
+- Grep output from `init.mt8168.rc` showed a commented-out legacy mount line at line 62: `# mount ext4 /dev/block/platform/bootdevice/by-name/system /system ro wait`; and an active `mount_all /vendor/etc/fstab.mt8168 ${ro.vendor.rc}multi_init.rc` at line 89.
+- Grep also showed separate `mount_all /vendor/etc/fstab.mt8168 ...` calls in `meta_init.rc` and `factory_init.rc`. Their active selection and action triggers have not yet been established.
+- The property-filter result did not include `ro.vendor.rc`, `ro.hardware`, `ro.boot.init_rc`, or `ro.boot.fstab_suffix`; these properties were not directly queried by name and may be empty or simply absent from the filter output.
+- The stock fstab's system and vendor entries are both marked `recoveryonly`. Android 9 fs_mgr source skips `MF_RECOVERYONLY` entries during normal `fs_mgr_mount_all()`, and the Android 9 init README documents the first-stage mount path as a distinct mechanism. Thus the live root/vendor mounts should not be attributed to the ordinary second-stage `mount_all` call based solely on this vendor fstab.
+
+### Android 9 source cross-check
+
+- Android 9 init documentation says devices using first-stage mounting load system/vendor/odm init directories after the primary init config; legacy devices instead import `/init.${ro.hardware}.rc` and load init directories during `mount_all`. The `mount_all` command can also specify explicit rc import paths.
+  Reference: https://android.googlesource.com/platform/system/core/+/android-9.0.0_r48/init/
+- Android 9 `init_first_stage.cpp` reads the fstab from the device tree via `fs_mgr_read_fstab_dt()`, mounts those entries in first stage, and contains separate VBoot 1 and VBoot 2 paths. The VBoot 2 path reads device-tree vbmeta partition metadata and uses AVB setup when the fstab entry is marked AVB.
+  Reference: https://android.googlesource.com/platform/system/core/+/android-9.0.0_r48/init/init_first_stage.cpp
+- Android fs_mgr skips recovery-only entries during normal mount_all processing.
+  Reference: https://android.googlesource.com/platform/system/core/+/48a348183f5f4478ca5b0ca2059fa829648fc090/fs_mgr/fs_mgr.c
+
+### Working hypothesis, not yet a device-specific conclusion
+
+The observed `dm-0` root mount, AVB 1.1 / locked / green properties, enforcing verity mode, and recovery-only system/vendor fstab entries are consistent with an early system/vendor mount path in which the real normal-boot mapping is established before the vendor `mount_all` action. A device-tree fstab/AVB description is a plausible candidate. However, no live device-tree fstab or vbmeta node has yet been read, and the actual primary init path is not yet confirmed. Keep this as a hypothesis until the next read-only inspection.
+
+### Next read-only inspection
+
+Query exact values for `ro.vendor.rc`, `ro.hardware`, `ro.boot.init_rc`, and `ro.boot.fstab_suffix`; inspect `/system/etc/init/hw/init.rc`; inspect the relevant init.mt8168/meta/factory mount_all surrounding lines; and list the live device-tree nodes under `/proc/device-tree/firmware/android/fstab` and `/proc/device-tree/firmware/android/vbmeta` if readable. These checks should identify whether the device-tree fstab supplies the system root and whether AVB VBoot 2 is selected. No write, remount, or boot-state transition.
