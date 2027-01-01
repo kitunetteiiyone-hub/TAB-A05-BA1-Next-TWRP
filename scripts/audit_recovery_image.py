@@ -407,6 +407,24 @@ def parse_fdt_properties(data):
             and off_strings < off_struct + size_struct):
         raise ValueError("FDT structure and strings blocks overlap")
 
+    reserve_end = off_reserve
+    reserve_terminated = False
+    while reserve_end + 16 <= total_size:
+        address, size = struct.unpack_from(">QQ", data, reserve_end)
+        reserve_end += 16
+        if address == 0 and size == 0:
+            reserve_terminated = True
+            break
+    if not reserve_terminated:
+        raise ValueError("unterminated FDT reserve map")
+    reserve_range = (off_reserve, reserve_end)
+    for block_start, block_end, label in (
+        (off_struct, off_struct + size_struct, "structure"),
+        (off_strings, off_strings + size_strings, "strings"),
+    ):
+        if block_start < reserve_range[1] and reserve_range[0] < block_end:
+            raise ValueError(f"FDT reserve map overlaps {label} block")
+
     structure = data[off_struct:off_struct + size_struct]
     strings = data[off_strings:off_strings + size_strings]
     props = {}
