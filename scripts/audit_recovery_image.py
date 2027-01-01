@@ -164,6 +164,23 @@ def extract_service_stanza(lines, service_name, executable):
 
 
 
+
+def validate_usb_init_config(usb_init):
+    """Require the configfs ADB trigger and an explicit adbd start command."""
+    directives = {
+        line.split("#", 1)[0].strip()
+        for line in usb_init.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    errors = []
+    trigger = "on property:sys.usb.config=adb && property:sys.usb.configfs=1"
+    if trigger not in directives:
+        errors.append("recovery ADB USB startup trigger missing")
+    if "start adbd" not in directives:
+        errors.append("recovery ADB start adbd command missing")
+    return errors
+
+
 def validate_init_imports(main_init, expected_imports, entries, hardware, stale_imports=()):
     """Return missing, unresolved, and stale init import errors."""
     errors = []
@@ -484,8 +501,9 @@ def main():
                 raise SystemExit(f"FAIL: vold-decrypt import missing: {fragment}")
 
         usb_init = (root / "init.recovery.usb.rc").read_text(errors="replace")
-        if "on property:sys.usb.config=adb && property:sys.usb.configfs=1" not in usb_init or "start adbd" not in usb_init:
-            raise SystemExit("FAIL: recovery ADB USB startup trigger missing")
+        usb_errors = validate_usb_init_config(usb_init)
+        if usb_errors:
+            raise SystemExit("FAIL: " + "; ".join(usb_errors))
 
         init_rc = (root / "init.recovery.mt8168.rc").read_text(errors="replace")
         mtk_init_errors = validate_mtk_init_config(init_rc)
