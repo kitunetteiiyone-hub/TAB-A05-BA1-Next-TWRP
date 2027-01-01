@@ -1,4 +1,5 @@
 name: CTZ TWRP Recovery Build
+# Validation build for expanded core-service and TrustZone static audit checks.
 
 on:
   push:
