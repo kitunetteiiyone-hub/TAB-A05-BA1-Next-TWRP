@@ -156,6 +156,35 @@ def main():
             if f"import {stale_import}" in main_init:
                 raise SystemExit(f"FAIL: stale optional init import remains: {stale_import}")
 
+        # Guard against accidental factory-partition autoformat in either Android-style fstab.
+        for fstab_rel in ("etc/recovery.fstab", "fstab.mt8168"):
+            fstab_path = root / fstab_rel
+            if fstab_rel not in entries:
+                raise SystemExit(f"FAIL: expected recovery fstab missing: {fstab_rel}")
+            factory_rows = [
+                line.split()
+                for line in fstab_path.read_text(errors="replace").splitlines()
+                if line.strip() and not line.lstrip().startswith("#")
+                and len(line.split()) >= 5 and line.split()[1] == "/factory"
+            ]
+            if len(factory_rows) != 1:
+                raise SystemExit(f"FAIL: expected exactly one /factory row in {fstab_rel}")
+            factory_flags = ",".join(factory_rows[0][3:])
+            if "autoformat" in factory_flags.split(","):
+                raise SystemExit(f"FAIL: /factory autoformat remains in {fstab_rel}")
+
+        twrp_fstab = (root / "etc/twrp.fstab").read_text(errors="replace")
+        factory_twrp_rows = [
+            line.split()
+            for line in twrp_fstab.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+            and len(line.split()) >= 4 and line.split()[0] == "/factory"
+        ]
+        if len(factory_twrp_rows) != 1:
+            raise SystemExit("FAIL: expected exactly one /factory entry in etc/twrp.fstab")
+        if "wipeingui" in factory_twrp_rows[0][3] or "formattable" in factory_twrp_rows[0][3]:
+            raise SystemExit("FAIL: /factory is exposed as wipeable/formattable in TWRP fstab")
+
         vold_init = (root / "init.recovery.vold_decrypt.rc").read_text(errors="replace")
         for fragment in (
             "/init.recovery.vold_decrypt.keymaster-3-0.rc",
@@ -289,6 +318,7 @@ def main():
         f"recursive ELF objects={len(visited)}"
     )
     print("PASS: MTK HAL closure, HIDL/VINTF, init imports, ADB path, TrustZone rule and boot properties present")
+    print("PASS: /factory autoformat absent from recovery fstabs and not wipeable/formattable in TWRP fstab")
 
 
 if __name__ == "__main__":
