@@ -240,3 +240,15 @@
 - CI run: [53043190265](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53043190265), queued at the time of this update.
 - This is a packaging hypothesis, not yet a verified fix. After CI completes, inspect the actual ramdisk for the library and its complete ELF dependency closure, then check final image size against the 16 MiB partition limit.
 - No image has been flashed or booted. No tablet-side changes were made.
+
+
+## Keymaster packaging attempt result (2027-01-01)
+
+- CI run [53043190265](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53043190265) completed successfully on commit `4e49fda94a3e48c5a0a4f5dfac79a7daa46adca2`; all 13 build/validation/upload steps passed.
+- Artifact: `CTZ-TWRP-recovery-4e49fda94a3e48c5a0a4f5dfac79a7daa46adca2` (artifact ID `18364516150`).
+- Extracted image size: 16,777,216 bytes (exactly 16 MiB); SHA-256: `7d4664add0b85bde1db38452777bb4ecfe422d9f30bca9a476dc898c0c486d93`.
+- The ramdisk was decompressed and extracted successfully. The new `libpuresoftkeymasterdevice.so` is **still absent** from the ramdisk. Build log confirms that the module was compiled and installed to `out/target/product/a05ba/system/lib64/libpuresoftkeymasterdevice.so`, but it was not copied into the recovery ramdisk by the current configuration.
+- ELF inspection confirms both `vendor/lib64/libkeymaster3device.so` and `vendor/lib64/hw/android.hardware.keymaster@3.0-impl.so` still declare `libpuresoftkeymasterdevice.so` in `DT_NEEDED`. The original missing runtime dependency is therefore **not fixed** by this attempt.
+- The image remains exactly at the 16 MiB partition limit, so simply copying another library into the ramdisk would exceed the current capacity unless other contents are reduced or the packaging/compression layout changes.
+- The configuration pattern is used by other TWRP device trees, but this CTZ build did not produce the intended ramdisk result. Do not treat the generic pattern as proof of compatibility here.
+- Disposition: retain the source change for now as a buildable but ineffective packaging attempt; next investigate why the relink variable did not populate the ramdisk and identify a size-neutral/safe packaging route. No device write, flash, unlock, or boot test was performed.
