@@ -263,3 +263,14 @@
 - Validation build [53096790699](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53096790699) was queued at the time of this update. Its result must be checked in the actual image: expected library placement is `/sbin/libpuresoftkeymasterdevice.so`.
 - Even if the library is copied successfully, the resulting image must remain at or below 16,777,216 bytes. The previous image already filled the entire 16 MiB partition, so size validation is a hard gate.
 - This is a source-supported correction, not yet a confirmed runtime fix. No tablet-side operation, flash, unlock or boot test was performed.
+
+
+## Corrected Keymaster relink build result (2027-01-01)
+
+- CI run [53096790699](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53096790699) completed successfully on commit `27bf6376a66fc1d45091cb24c502373f91b6278e`; all 13 workflow steps passed.
+- Artifact: `CTZ-TWRP-recovery-27bf6376a66fc1d45091cb24c502373f91b6278e` (artifact ID `18384792350`).
+- Extracted recovery image: exactly 16,777,216 bytes (16 MiB); SHA-256 `c81ca71d60aaf246cf3b1fce229a98788b386dc901ecc8c4d8ff79515564074c`.
+- Ramdisk decompression and CPIO extraction succeeded. The expected `libpuresoftkeymasterdevice.so` is now present at `/sbin/libpuresoftkeymasterdevice.so` (the previous attempt lacked it).
+- ELF `DT_NEEDED` inspection of `libpuresoftkeymasterdevice.so`, `libkeymaster3device.so`, and the Keymaster 3.0 implementation found each direct dependency by basename in the extracted recovery ramdisk. In particular, both Keymaster 3.0 libraries' `libpuresoftkeymasterdevice.so` dependency is now satisfied in the image. This is a static packaging/dependency check, not proof of runtime linker success or successful FDE decryption.
+- The final image still fits the recovery partition exactly, at the full 16 MiB limit. There is no remaining size margin.
+- Disposition: the previously identified missing-library packaging issue is resolved at the image-content level. Remaining validation includes recovery boot/runtime service startup, correct linker search/SELinux behavior, and actual encrypted `/data` decryption. Those cannot be claimed from CI alone. No image was flashed or booted; no bootloader unlock or tablet-side modification was performed.
