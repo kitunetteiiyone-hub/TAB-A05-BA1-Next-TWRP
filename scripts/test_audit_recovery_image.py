@@ -352,6 +352,16 @@ class RecoveryServiceAndPropertyTests(unittest.TestCase):
 
 
 class FactoryFstabProtectionTests(unittest.TestCase):
+    def setUp(self):
+        self.expected = (
+            "/init.recovery.usb.rc",
+            "/init.recovery.${ro.hardware}.rc",
+        )
+        self.entries = {
+            "init.recovery.usb.rc": 0,
+            "init.recovery.mt8168.rc": 0,
+        }
+
     def test_android_factory_row_without_autoformat(self):
         text = "# comment\n/dev/block/by-name/factory /factory ext4 ro wait,check"
         self.assertEqual(validate_android_factory_fstab(text, "fstab.mt8168"), [])
