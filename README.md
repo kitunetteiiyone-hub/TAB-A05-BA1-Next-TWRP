@@ -16,6 +16,8 @@ This repository contains a source-built TWRP recovery image and a static compati
 - The tablet's bootloader was observed as locked and secure. No safe, verified non-writing boot route is established.
 - The image must not be treated as ready to flash.
 
+Real-device observations gathered on 2027-01-01 (1920×1200/60 Hz display, NVT touchscreen and separate NVT pen input) are recorded in [DEVICE-OBSERVATIONS-2027-01-01.md](DEVICE-OBSERVATIONS-2027-01-01.md).
+
 See the [detailed CTZ recovery audit](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/blob/work/ctz-0101000-twrp-safety/CTZ-RECOVERY-AUDIT.md).
 
 ## Build
