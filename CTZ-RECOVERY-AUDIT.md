@@ -252,3 +252,14 @@
 - The image remains exactly at the 16 MiB partition limit, so simply copying another library into the ramdisk would exceed the current capacity unless other contents are reduced or the packaging/compression layout changes.
 - The configuration pattern is used by other TWRP device trees, but this CTZ build did not produce the intended ramdisk result. Do not treat the generic pattern as proof of compatibility here.
 - Disposition: retain the source change for now as a buildable but ineffective packaging attempt; next investigate why the relink variable did not populate the ramdisk and identify a size-neutral/safe packaging route. No device write, flash, unlock, or boot test was performed.
+
+
+## Android 9 relink-variable compatibility correction (2027-01-01)
+
+- Follow-up source inspection found the reason the prior Keymaster packaging attempt did not copy the library into the ramdisk: the pinned TeamWin Android 9 `prebuilt/Android.mk` does not reference `TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES`.
+- In this exact Android 9 source branch, the supported extension point is `TW_RECOVERY_ADDITIONAL_RELINK_FILES`; `prebuilt/Android.mk` appends that variable to `RELINK_SOURCE_FILES` and invokes `prebuilt/relink.sh` to copy/relink the specified files into recovery `/sbin` (see TeamWin source: https://github.com/TeamWin/android_bootable_recovery/blob/android-9.0/prebuilt/Android.mk#L321-L428 and https://github.com/TeamWin/android_bootable_recovery/blob/android-9.0/prebuilt/relink.sh).
+- Corrected `device.mk` to use `TW_RECOVERY_ADDITIONAL_RELINK_FILES` while retaining `TARGET_RECOVERY_DEVICE_MODULES += libpuresoftkeymasterdevice`.
+- Correction commit: `27bf6376a66fc1d45091cb24c502373f91b6278e`.
+- Validation build [53096790699](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53096790699) was queued at the time of this update. Its result must be checked in the actual image: expected library placement is `/sbin/libpuresoftkeymasterdevice.so`.
+- Even if the library is copied successfully, the resulting image must remain at or below 16,777,216 bytes. The previous image already filled the entire 16 MiB partition, so size validation is a hard gate.
+- This is a source-supported correction, not yet a confirmed runtime fix. No tablet-side operation, flash, unlock or boot test was performed.
