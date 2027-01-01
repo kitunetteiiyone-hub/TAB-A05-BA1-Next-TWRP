@@ -328,7 +328,7 @@ class MtkInitValidationTests(unittest.TestCase):
 class RecoveryServiceAndPropertyTests(unittest.TestCase):
     def test_recovery_service_points_to_expected_binary(self):
         self.assertEqual(
-            validate_recovery_service_config("service recovery /sbin/recovery\\n    class main"),
+            validate_recovery_service_config("service recovery /sbin/recovery\n    class main"),
             [],
         )
 
@@ -337,16 +337,16 @@ class RecoveryServiceAndPropertyTests(unittest.TestCase):
         self.assertTrue(any("/sbin/recovery" in error for error in errors))
 
     def test_required_board_properties(self):
-        props = "ro.boot.hardware=mt8168\\nro.board.platform=mt8168\\n"
+        props = "ro.boot.hardware=mt8168\nro.board.platform=mt8168\n"
         self.assertEqual(validate_recovery_properties(props), [])
 
     def test_wrong_or_missing_board_property_is_reported(self):
-        props = "ro.boot.hardware=mt8168\\nro.board.platform=mt6893\\n"
+        props = "ro.boot.hardware=mt8168\nro.board.platform=mt6893\n"
         errors = validate_recovery_properties(props)
         self.assertIn("ro.board.platform=mt8168 missing from recovery properties", errors)
 
     def test_property_substring_does_not_satisfy_exact_match(self):
-        props = "xro.boot.hardware=mt8168\\nro.board.platform=mt8168"
+        props = "xro.boot.hardware=mt8168\nro.board.platform=mt8168"
         errors = validate_recovery_properties(props)
         self.assertIn("ro.boot.hardware=mt8168 missing from recovery properties", errors)
 
