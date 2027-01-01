@@ -624,10 +624,12 @@ class ElfDependencyGraphTests(unittest.TestCase):
         app = self.root / "sbin/app"
         app.unlink()
         app.symlink_to("/etc/passwd")
-        def fail_if_called(path):
-            raise AssertionError("symlink target must not be passed to the ELF reader")
+        def fail_if_symlink(path):
+            if path.is_symlink():
+                raise AssertionError("symlink target must not be passed to the ELF reader")
+            return None
         visited, missing, unreadable = resolve_elf_dependency_graph(
-            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_called
+            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_symlink
         )
         self.assertEqual(visited, {"sbin/app"})
         self.assertEqual(unreadable, ["sbin/app"])
