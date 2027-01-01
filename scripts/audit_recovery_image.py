@@ -80,7 +80,7 @@ def unpack_newc(data, root):
         if name_end > len(data):
             raise ValueError(f"CPIO name exceeds archive at offset {pos}")
         name_bytes = data[pos:name_end]
-        if name_bytes[-1:] != b"\\0":
+        if name_bytes[-1:] != b"\0":
             raise ValueError(f"CPIO name is not NUL-terminated at offset {pos}")
         name = name_bytes[:-1].decode("utf-8", "surrogateescape")
         pos = align(name_end, 4)
@@ -397,7 +397,7 @@ def main():
                 raise SystemExit(f"FAIL: missing service declaration: {service_name}")
             end = next((i for i in range(start + 1, len(init_lines))
                         if init_lines[i].startswith("service ") or init_lines[i].startswith("on ")), len(init_lines))
-            stanza = "\\n".join(init_lines[start:end])
+            stanza = "\n".join(init_lines[start:end])
             if "seclabel u:r:recovery:s0" not in stanza:
                 raise SystemExit(f"FAIL: unexpected service label for {service_name}")
         for service in ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"):
