@@ -960,3 +960,20 @@ A second read-only inspection attempted to inspect the concrete sysfs directorie
 Use `/proc/self/mountinfo` to obtain the major:minor pair for the root mount and compare it with 253:0, then use `stat` on `/`, `/system`, `/system/product`, `/vendor`, and `/data` as an independent cross-check. This may establish which visible device-mapper node backs the root mount even though sysfs internals are restricted. If it does, the lower-level dm slave mapping remains unresolved unless another permitted read-only source exposes it.
 
 No privilege escalation, permission bypass, remount, or block-device operation was attempted.
+
+
+## Root mount device-number confirmation (2027-01-02)
+
+A read-only `/proc/self/mountinfo` and `stat` inspection established the root mount's device-mapper identity.
+
+- The root mount row in `/proc/self/mountinfo` reports major:minor `253:0`, filesystem type `ext4`, source label `/dev/root`, and mount option `ro`.
+- The `/vendor` mount row reports `253:1`; the `/data` mount row reports `253:2`.
+- `stat -c "device=%d hex=%D"` reported `fd00` for `/`, `/system`, and `/system/product`; `fd01` for `/vendor`; and `fd02` for `/data`. These values correspond to major/minor 253:0, 253:1, and 253:2 respectively.
+- This confirms that `/`, `/system`, and `/system/product` share the `dm-0` filesystem; `/vendor` is on `dm-1`; and `/data` is on `dm-2`.
+- Combined with the prior result that `/system/product` is not a separate mount, the five remaining Benesse system APKs are on the read-only root filesystem represented by `dm-0`.
+- The underlying slave device(s) of `dm-0` remain unknown because direct sysfs inspection of `/sys/devices/virtual/block/dm-0` is denied to the ADB shell. The known by-name `system` link targets `/dev/block/mmcblk0p28`, but no direct evidence yet proves whether dm-0 maps that partition directly or through a verified/verity device-mapper target.
+- No filesystem, partition, or boot state was modified.
+
+### Next scope
+
+The root mount is now identified as dm-0, so do not repeat mountinfo/stat checks unless new evidence contradicts them. Further read-only work should focus on (a) available non-privileged properties or logs that identify the dm-0 target and its relationship to the system partition, and (b) mapping Benesse package components/dependencies to establish what the general Android environment still needs. Do not attempt to inspect inaccessible sysfs paths by changing permissions or bypassing the shell security boundary.
