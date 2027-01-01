@@ -122,6 +122,8 @@ The decimal USB IDs convert to VID:PID `0E8D:2008`. Debian's Android USB rules c
 
 Earlier device inventory (2027-01-01 23:43 JST) recorded `global.adb_enabled=1`; that value is a snapshot from an earlier session and does not prove the ADB USB interface is currently being exposed. No changes to tablet settings were performed during this USB check.
 
+Post-reboot retest (2027-01-02, shortly after 00:15 JST): the tablet had been restarted, then the user ran `adb start-server` and `adb devices -l`. The ADB server started, but the device list remained empty. The attempted package/Overlay commands were skipped by a shell guard because no device with state `device` was listed. This shows a reboot and ADB server restart did not restore ADB enumeration. The Mac-side IORegistry USB enumeration has not yet been rechecked after this reboot.
+
 Known access limitation: the user previously attempted to open Developer Options but encountered a password prompt and could not proceed. This was already established in an earlier conversation room. Treat the current Developer Options USB debugging state as unknown/inaccessible; do not ask the user to reopen that screen or attempt to bypass its password gate.
 
 Additional user recollection about the timing (2027-01-02): the user clarified that the accidental tap was on the Benesse 「スタート」 control, not a separate control labelled 「はじめる」. They report that the screen visibly changed briefly after the tap, then they quickly returned. The user suspects this may be related to the subsequent ADB disappearance. This is a temporal clue only: no direct evidence yet proves that the Start action changed USB mode, disabled ADB, restarted a service, or caused the disconnect. Record as a hypothesis, not a diagnosis.
