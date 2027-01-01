@@ -787,3 +787,34 @@ These observations are read-only Android-side evidence only. No bootloader state
 - A later read-only ADB check ran `df -h /data` successfully. Android reported `/dev/block/dm-2` mounted at `/data`, total displayed size approximately 11G, used approximately 140M, and available approximately 11G (2% used).
 - Attempts to read per-partition sysfs `size` values for `mmcblk0p14`, `mmcblk0p15`, `mmcblk0p18`, and `mmcblk0p32` were denied by Android's shell permissions. This is an access-control result, not evidence that those block devices are absent.
 - The `df` figure describes the mounted encrypted userdata filesystem, not the raw recovery partition. It does not change the separately established 16 MiB recovery-partition capacity or the exact-16-MiB image-size warning.
+
+
+## Additional real-device input and framebuffer observations — 2027-01-01
+
+A second read-only ADB collection inspected the stock IDC files and framebuffer sysfs path.
+
+### Input configuration files
+
+- `/system/usr/idc/NVTCapacitiveTouchScreen.idc` exists and contains:
+  - `touch.deviceType = touchScreen`
+  - `touch.orientationAware = 1`
+  - `touch.size.calibration = none`
+  - `touch.orientation.calibration = none`
+- `/system/usr/idc/NVTCapacitivePen.idc` exists and contains the same four settings.
+- These IDC files are minimal Android InputReader configuration. They do not identify the physical LCD panel or the exact Novatek controller model.
+
+### Framebuffer sysfs path
+
+- `/sys/class/graphics/fb0/device` is a symlink to `../../../soc:mtkfb@0`.
+- This ties the stock framebuffer device to the MediaTek `mtkfb` platform device.
+- The following attributes were not readable through the current ADB shell context: `/sys/class/graphics/fb0/name`, `modes`, `virtual_size`, and `device/uevent`. The command tested readability before attempting to read them. This is a permission/visibility limitation; it does not establish that the attributes or panel information do not exist.
+
+### Updated evidence assessment
+
+- Display geometry/refresh rate: runtime-observed (1920 × 1200, approximately 60 Hz).
+- Touchscreen and pen identities/axes: runtime-observed (NVT input devices).
+- Stock framebuffer platform association: runtime-observed (`soc:mtkfb@0`).
+- Exact physical LCD module / AUO-versus-KD selection: still unresolved.
+- Recovery display, touchscreen and pen operation: still untested.
+
+Do not infer the exact panel variant from the `mtkfb` symlink or the generic IDC contents. Preserve both panel candidates until stronger, build-matched evidence identifies the selected module.
