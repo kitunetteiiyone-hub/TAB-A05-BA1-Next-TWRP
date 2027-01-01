@@ -150,9 +150,9 @@ def main():
         if not re.search(r"^ro.board.platform=mt8168$", prop_default, re.MULTILINE):
             raise SystemExit("FAIL: ro.board.platform=mt8168 missing from recovery properties")
 
-        boot_cmdline = (
-            blob[64:64 + 512] + blob[608:608 + 1024]
-        ).split(b"\0", 1)[0].decode("ascii", "replace")
+        cmdline = blob[64:64 + 512].split(b"\0", 1)[0]
+        extra_cmdline = blob[608:608 + 1024].split(b"\0", 1)[0]
+        boot_cmdline = (cmdline + b" " + extra_cmdline).decode("ascii", "replace")
         if not re.search(r"(?:^|\s)androidboot.hardware=mt8168(?:\s|$)", boot_cmdline):
             raise SystemExit("FAIL: androidboot.hardware=mt8168 missing from boot image command line")
 
