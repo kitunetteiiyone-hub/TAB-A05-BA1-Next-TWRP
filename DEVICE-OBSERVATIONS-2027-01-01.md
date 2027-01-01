@@ -178,3 +178,27 @@ The language inventory was correlated with the exact TWRP source revision in the
 - No built-in locale-selection variable was found in the inspected TWRP GUI makefile section. A future ja/en-only experiment would require a narrowly scoped build-rule change or a verified post-copy filtering hook, followed by a full rebuild and UI-language validation. Do not assume changing `TW_EXTRA_LANGUAGES` alone will remove the 18 common locale files.
 
 This narrows the possible size optimization to a source-controlled resource filtering experiment; no build-rule change has been made.
+
+
+## Recovery image size and AVB partition padding — 2027-01-01
+
+The exact Android build-system revision recorded in the CI #51 manifest is `TeamWin/android_build` at `0ae4675e7635505ac594cca1f12b6d922eab2a8d` (path `build/make`). Its `core/Makefile` recovery-image rule was inspected alongside the CTZ board configuration.
+
+- CTZ `BoardConfig.mk` sets `BOARD_RECOVERYIMAGE_PARTITION_SIZE := 16777216` and `BOARD_AVB_ENABLE := true`.
+- In the matching build-system `core/Makefile`, `build-recoveryimage-target` first runs `mkbootimg`, checks the image against the AVB-adjusted maximum, then invokes `avbtool add_hash_footer --image ... --partition_size $(BOARD_RECOVERYIMAGE_PARTITION_SIZE) --partition_name recovery` when AVB is enabled.
+- The CI #51 artifact is exactly 16,777,216 bytes. This is consistent with AVB's hash-footer operation padding the output to the configured recovery partition size; it is not evidence that the unpadded boot image itself naturally occupies all 16 MiB.
+- Consequently, reducing ramdisk resources may create more pre-footer headroom while the final AVB image remains exactly 16 MiB. The meaningful size metric for the language experiment is the pre-footer image/ramdisk payload and remaining AVB-adjusted capacity, not just the final file length.
+- The workflow's current validation checks only that the final file is not larger than the partition. It does not itself pad the image.
+
+Evidence classification: **AVB partition-size padding mechanism** (directly supported by the exact manifest-pinned build-system source and CTZ board flags); **CI #51 final image size** (measured from the downloaded artifact); **pre-footer size delta from locale filtering** (not yet measured).
+
+## Common-language resource filtering feasibility — 2027-01-01
+
+The exact TWRP GUI makefile at commit `90e5d9559065cfa8b2b9a5dbb1c5cb7a88f034fa` was inspected further.
+
+- `gui/Android.mk` builds `TWRP_RES` with the entire `theme/common/languages` directory, then its `TWRP_RES_GEN` recipe recursively copies each listed resource directory into the recovery ramdisk using `cp -fr`.
+- The makefile has no locale allow-list variable in the inspected resource-copy section. `TW_EXTRA_LANGUAGES` only controls the separate extra-language directories; it cannot select a subset of common languages.
+- Therefore, a reliable ja/en-only experiment needs an explicit, narrowly scoped build-rule filter (or an equally deterministic pre-packaging resource filter) that retains `en.xml` and the device-tree-provided `ja.xml`. Merely changing `TW_EXTRA_LANGUAGES` is insufficient.
+- The common-language resource-copy rule is a clear, source-level intervention point. No patch has been applied yet; the baseline branch and CI #51 artifact remain unchanged.
+
+Next validation should compare the generated ramdisk inventory and compressed ramdisk byte count against CI #51, then verify that both Japanese and English language selection resources are present and parseable. The final AVB image size alone will not show the savings because of partition-size padding.
