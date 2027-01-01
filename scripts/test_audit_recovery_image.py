@@ -620,16 +620,44 @@ class ElfDependencyGraphTests(unittest.TestCase):
         self.assertEqual(unreadable, ["sbin/app"])
         self.assertEqual(missing, [])
 
-    def test_symlink_start_elf_is_reported_without_reading_target(self):
+    def test_internal_relative_symlink_start_elf_resolves(self):
         app = self.root / "sbin/app"
         app.unlink()
-        app.symlink_to("/etc/passwd")
-        def fail_if_symlink(path):
-            if path.is_symlink():
-                raise AssertionError("symlink target must not be passed to the ELF reader")
-            return None
+        app.symlink_to("../init")
+        (self.root / "init").write_bytes(b"init binary")
+        self.entries["init"] = 0
+        info = self.reader({"init": ([], None)})
         visited, missing, unreadable = resolve_elf_dependency_graph(
-            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_symlink
+            self.entries, self.root, ["sbin/app"], ["sbin"], info
+        )
+        self.assertEqual(visited, {"sbin/app"})
+        self.assertEqual(unreadable, [])
+        self.assertEqual(missing, [])
+
+    def test_internal_absolute_symlink_is_root_relative(self):
+        app = self.root / "sbin/app"
+        app.unlink()
+        app.symlink_to("/system/bin/app")
+        target = self.root / "system/bin/app"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"init binary")
+        self.entries["system/bin/app"] = 0
+        info = self.reader({"system/bin/app": ([], None)})
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], info
+        )
+        self.assertEqual(visited, {"sbin/app"})
+        self.assertEqual(unreadable, [])
+        self.assertEqual(missing, [])
+
+    def test_symlink_escape_is_rejected_without_reading_target(self):
+        app = self.root / "sbin/app"
+        app.unlink()
+        app.symlink_to("../../outside")
+        def fail_if_called(path):
+            raise AssertionError("unsafe symlink target must not reach the ELF reader")
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_called
         )
         self.assertEqual(visited, {"sbin/app"})
         self.assertEqual(unreadable, ["sbin/app"])
