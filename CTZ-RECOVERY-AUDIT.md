@@ -546,3 +546,31 @@
 - The CI audit script has now been extended to require the core recovery service binaries and generated recovery service file, check the MT8168 hardware property and TrustZone ueventd rule, and include those executables in the recursive ELF dependency audit. This script change still needs a fresh CI run; the currently active run #16 began before the script extension.
 
 - 2027-01-01: Core recovery service closure independently checked on run #13 artifact. No tablet-side operation was performed.
+
+
+## Static audit — early hardware identity correction and dynamic MTK HAL closure (2027-01-01)
+
+### Correction to the earlier ueventd conclusion
+- The earlier note that `ro.boot.hardware=mt8168` in `prop.default` necessarily causes `ro.hardware=mt8168` before ueventd starts was too strong and is corrected here.
+- Android 9 `init.cpp` calls `process_kernel_cmdline()` and `export_kernel_boot_props()` before `property_load_boot_defaults()`. The latter loads `/prop.default` in recovery. Therefore, if the bootloader does not provide `androidboot.hardware=mt8168` on the kernel command line, init may set `ro.hardware=unknown` before the later `prop.default` file supplies `ro.boot.hardware=mt8168`. A read-only `ro.hardware` value is not safely repaired by that later property file.
+- Android 9 ueventd selects `/ueventd.${ro.hardware}.rc`, and the main recovery init imports `/init.recovery.${ro.hardware}.rc`. Thus early hardware identity is required for both the MT8168 ueventd permissions and the device-specific init services.
+- No previous terminal evidence establishes that the tablet bootloader supplies `androidboot.hardware=mt8168`; the current built image header also lacked that argument. Do not rely on an unverified bootloader addition.
+
+### Source correction
+- Added `BOARD_KERNEL_CMDLINE += "androidboot.hardware=mt8168"` to `BoardConfig.mk`. This causes the boot image itself to carry the platform identity, which Android 9 init converts to `ro.boot.hardware` and then `ro.hardware` before queuing `early-init`.
+- This is a build-time correction only. It has not yet been validated in a newly built image or by reading the live recovery properties. The next CI run must verify the boot header contains the argument.
+
+### Dynamic MTK HAL dependency audit
+- Re-inspected the run #16 artifact's `plat_hwservice_contexts`: it contains HIDL context mappings for `android.hardware.keymaster::IKeymasterDevice` and `android.hardware.gatekeeper::IGatekeeper`.
+- The run #16 ramdisk includes `vendor/lib64/hw/keystore.mt8168.so`, `vendor/lib64/hw/gatekeeper.mt8168.so`, and `vendor/lib64/libtz_uree.so`. These are dynamically selected/loaded vendor components and were not all reached from the HIDL implementation's ordinary `DT_NEEDED` edges.
+- An expanded independent dependency traversal starting from the previous core recovery/HAL set plus these three MTK vendor components reached 85 ELF objects with no unresolved ordinary `DT_NEEDED` edges in the run #16 artifact.
+- The CI audit script now requires these vendor components, starts recursive dependency checks from them, verifies both HIDL context mappings, checks `ro.board.platform=mt8168`, and asserts the boot-image command line contains `androidboot.hardware=mt8168`.
+- These are static package/loader checks. They do not prove that the running kernel creates the required TEE device nodes, that UREE calls succeed, or that FDE decryption works.
+
+### Current validation state
+- Run #16 (commit `2698d1986291bbb56fa7f80a6ea464e171d86365`) succeeded with the corrected MTK init trigger; image SHA-256 `70795e5c34da6eda3a5bbddd30cd60937651f991ffa9f86db27115ca53b30421`.
+- Run #17 was started to test the earlier expanded service audit, but the subsequent BoardConfig change supersedes it.
+- Run #18 (commit `2cc230fb055488bdfafc444c29c72e413c5ffc08`) is the validation build for the early hardware identity correction and expanded dynamic MTK HAL audit.
+- No tablet-side operation, unlock, flash, wipe, or format was performed.
+
+- 2027-01-01: Corrected the hardware-property ordering assessment and added an explicit MT8168 kernel command-line identity plus static checks for dynamically selected vendor HAL modules.
