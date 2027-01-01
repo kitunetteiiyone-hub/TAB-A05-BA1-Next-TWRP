@@ -726,6 +726,18 @@ class FdtParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid FDT reserve-map offset"):
             parse_fdt_properties(bytes(blob))
 
+    def test_unterminated_reserve_map_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        struct.pack_into(">Q", blob, 40, 1)
+        with self.assertRaisesRegex(ValueError, "unterminated FDT reserve map"):
+            parse_fdt_properties(bytes(blob))
+
+    def test_reserve_map_overlap_with_structure_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        struct.pack_into(">I", blob, 8, 48)
+        with self.assertRaisesRegex(ValueError, "FDT reserve map overlaps structure"):
+            parse_fdt_properties(bytes(blob))
+
     def test_overlapping_structure_and_strings_rejected(self):
         blob = bytearray(make_fdt(fdt_node_property()))
         struct.pack_into(">I", blob, 12, 40)
