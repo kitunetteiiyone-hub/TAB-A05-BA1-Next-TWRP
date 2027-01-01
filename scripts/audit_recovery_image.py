@@ -182,6 +182,39 @@ def validate_init_imports(main_init, expected_imports, entries, hardware, stale_
 
 
 
+
+def validate_android_factory_fstab(fstab_text, fstab_name):
+    """Require one /factory Android fstab row and forbid autoformat."""
+    rows = [
+        line.split()
+        for line in fstab_text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+        and len(line.split()) >= 5 and line.split()[1] == "/factory"
+    ]
+    if len(rows) != 1:
+        return [f"expected exactly one /factory row in {fstab_name}"]
+    flags = ",".join(rows[0][3:])
+    if "autoformat" in flags.split(","):
+        return [f"/factory autoformat remains in {fstab_name}"]
+    return []
+
+
+def validate_twrp_factory_fstab(fstab_text):
+    """Require one protected /factory TWRP fstab row."""
+    rows = [
+        line.split()
+        for line in fstab_text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+        and len(line.split()) >= 4 and line.split()[0] == "/factory"
+    ]
+    if len(rows) != 1:
+        return ["expected exactly one /factory entry in etc/twrp.fstab"]
+    flags = rows[0][3]
+    if "wipeingui" in flags or "formattable" in flags:
+        return ["/factory is exposed as wipeable/formattable in TWRP fstab"]
+    return []
+
+
 def validate_recovery_service_config(service_rc):
     """Check that the generated init service launches the recovery binary."""
     if "service recovery /sbin/recovery" not in service_rc:
@@ -425,34 +458,19 @@ def main():
         if import_errors:
             raise SystemExit("FAIL: " + "; ".join(import_errors))
 
-        # Guard against accidental factory-partition autoformat in either Android-style fstab.
+        # Guard against accidental factory-partition autoformat.
         for fstab_rel in ("etc/recovery.fstab", "fstab.mt8168"):
-            fstab_path = root / fstab_rel
             if fstab_rel not in entries:
                 raise SystemExit(f"FAIL: expected recovery fstab missing: {fstab_rel}")
-            factory_rows = [
-                line.split()
-                for line in fstab_path.read_text(errors="replace").splitlines()
-                if line.strip() and not line.lstrip().startswith("#")
-                and len(line.split()) >= 5 and line.split()[1] == "/factory"
-            ]
-            if len(factory_rows) != 1:
-                raise SystemExit(f"FAIL: expected exactly one /factory row in {fstab_rel}")
-            factory_flags = ",".join(factory_rows[0][3:])
-            if "autoformat" in factory_flags.split(","):
-                raise SystemExit(f"FAIL: /factory autoformat remains in {fstab_rel}")
+            fstab_text = (root / fstab_rel).read_text(errors="replace")
+            factory_errors = validate_android_factory_fstab(fstab_text, fstab_rel)
+            if factory_errors:
+                raise SystemExit("FAIL: " + "; ".join(factory_errors))
 
         twrp_fstab = (root / "etc/twrp.fstab").read_text(errors="replace")
-        factory_twrp_rows = [
-            line.split()
-            for line in twrp_fstab.splitlines()
-            if line.strip() and not line.lstrip().startswith("#")
-            and len(line.split()) >= 4 and line.split()[0] == "/factory"
-        ]
-        if len(factory_twrp_rows) != 1:
-            raise SystemExit("FAIL: expected exactly one /factory entry in etc/twrp.fstab")
-        if "wipeingui" in factory_twrp_rows[0][3] or "formattable" in factory_twrp_rows[0][3]:
-            raise SystemExit("FAIL: /factory is exposed as wipeable/formattable in TWRP fstab")
+        twrp_factory_errors = validate_twrp_factory_fstab(twrp_fstab)
+        if twrp_factory_errors:
+            raise SystemExit("FAIL: " + "; ".join(twrp_factory_errors))
 
         vold_init = (root / "init.recovery.vold_decrypt.rc").read_text(errors="replace")
         for fragment in (
