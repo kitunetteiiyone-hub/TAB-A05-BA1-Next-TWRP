@@ -73,12 +73,11 @@ class NewcExtractorTests(unittest.TestCase):
 
     def test_truncated_payload_rejected(self):
         data = record("payload", b"123456")
-        self.assert_rejected(data[:align4(110 + len(b"payload\\0")) + 2], "payload exceeds archive")
+        self.assert_rejected(data[:align4(110 + len(b"payload\0")) + 2], "payload exceeds archive")
 
     def test_checksum_mismatch_rejected(self):
         data = bytearray(archive(record("crc.txt", b"checksum", crc=True)))
-        data[-(110 + len(b"TRAILER!!!\\0") + 4):]  # trailer follows the CRC entry
-        payload_offset = align4(110 + len(b"crc.txt\\0"))
+        payload_offset = align4(110 + len(b"crc.txt\0"))
         data[payload_offset] ^= 1
         self.assert_rejected(bytes(data), "CRC mismatch")
 
