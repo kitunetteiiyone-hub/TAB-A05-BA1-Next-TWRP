@@ -406,7 +406,7 @@ def resolve_ramdisk_regular_file(root, relative_path, max_symlinks=40):
                 resolved_parts = []
             else:
                 resolved_parts.pop()
-            pending = list(target.parts) + pending
+            pending = list(target.parts[1:] if target.is_absolute() else target.parts) + pending
             continue
         if pending and candidate.exists() and not candidate.is_dir():
             return None
@@ -421,7 +421,7 @@ def resolve_elf_dependency_graph(entries, root, start_elfs, search_dirs, info_re
     sonames = {}
     for rel in entries:
         path = root / rel
-        if not path.is_file() or path.is_symlink():
+        if path.is_symlink() or not path.is_file():
             continue
         info = info_reader(path)
         if info and info[1]:
