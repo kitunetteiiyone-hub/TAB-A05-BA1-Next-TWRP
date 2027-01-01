@@ -478,7 +478,7 @@ class VoldImportValidationTests(unittest.TestCase):
         )
 
 
-def make_fdt(structure, strings=b"compatible\\0"):
+def make_fdt(structure, strings=b"compatible\0"):
     strings_offset = 40 + len(structure)
     total = strings_offset + len(strings)
     header = struct.pack(
@@ -489,10 +489,10 @@ def make_fdt(structure, strings=b"compatible\\0"):
     return header + structure + strings
 
 
-def fdt_node_property(value=b"demo\\0"):
-    structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+def fdt_node_property(value=b"demo\0"):
+    structure = struct.pack(">I", 1) + b"\0\0\0\0"
     structure += struct.pack(">III", 3, len(value), 0) + value
-    structure += b"\\0" * ((-len(value)) % 4)
+    structure += b"\0" * ((-len(value)) % 4)
     structure += struct.pack(">II", 2, 9)
     return structure
 
@@ -502,7 +502,7 @@ class FdtParserTests(unittest.TestCase):
         blob = make_fdt(fdt_node_property())
         size, props = parse_fdt_properties(blob)
         self.assertEqual(size, len(blob))
-        self.assertEqual(props[("/", "compatible")], b"demo\\0")
+        self.assertEqual(props[("/", "compatible")], b"demo\0")
 
     def test_truncated_header_rejected(self):
         with self.assertRaisesRegex(ValueError, "truncated FDT header"):
@@ -521,8 +521,8 @@ class FdtParserTests(unittest.TestCase):
             parse_fdt_properties(bytes(blob))
 
     def test_property_name_offset_rejected(self):
-        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
-        structure += struct.pack(">III", 3, 1, 99) + b"x\\0\\0\\0"
+        structure = struct.pack(">I", 1) + b"\0\0\0\0"
+        structure += struct.pack(">III", 3, 1, 99) + b"x\0\0\0"
         structure += struct.pack(">II", 2, 9)
         blob = make_fdt(structure)
         with self.assertRaisesRegex(ValueError, "invalid FDT property-name offset"):
@@ -546,21 +546,21 @@ class FdtParserTests(unittest.TestCase):
             parse_fdt_properties(blob)
 
     def test_truncated_property_header_rejected(self):
-        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0" + struct.pack(">I", 3)
+        structure = struct.pack(">I", 1) + b"\0\0\0\0" + struct.pack(">I", 3)
         blob = make_fdt(structure)
         with self.assertRaisesRegex(ValueError, "truncated FDT property header"):
             parse_fdt_properties(blob)
 
     def test_truncated_property_value_rejected(self):
-        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure = struct.pack(">I", 1) + b"\0\0\0\0"
         structure += struct.pack(">III", 3, 5, 0) + b"x"
         blob = make_fdt(structure)
         with self.assertRaisesRegex(ValueError, "FDT property exceeds structure block"):
             parse_fdt_properties(blob)
 
     def test_unterminated_property_name_rejected(self):
-        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
-        structure += struct.pack(">III", 3, 1, 0) + b"x\\0\\0\\0"
+        structure = struct.pack(">I", 1) + b"\0\0\0\0"
+        structure += struct.pack(">III", 3, 1, 0) + b"x\0\0\0"
         structure += struct.pack(">II", 2, 9)
         blob = make_fdt(structure, b"compatible")
         with self.assertRaisesRegex(ValueError, "unterminated FDT property name"):
