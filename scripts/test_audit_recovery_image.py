@@ -753,6 +753,14 @@ class FdtParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid FDT property-name offset"):
             parse_fdt_properties(blob)
 
+    def test_duplicate_property_rejected(self):
+        structure = struct.pack(">I", 1) + b"\0\0\0\0"
+        for _ in range(2):
+            structure += struct.pack(">III", 3, 1, 0) + b"x\0\0\0"
+        structure += struct.pack(">II", 2, 9)
+        with self.assertRaisesRegex(ValueError, "duplicate FDT property"):
+            parse_fdt_properties(make_fdt(structure))
+
     def test_unknown_structure_token_rejected(self):
         structure = struct.pack(">II", 1, 0) + struct.pack(">I", 77)
         blob = make_fdt(structure)
