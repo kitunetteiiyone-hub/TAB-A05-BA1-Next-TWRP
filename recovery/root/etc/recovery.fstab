@@ -20,7 +20,7 @@
 
 /dev/block/platform/bootdevice/by-name/nvdata /mnt/vendor/nvdata ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check,formattable
 # 119 "vendor/mediatek/proprietary/hardware/fstab/mt8168/fstab.in"
-/dev/block/platform/bootdevice/by-name/factory /factory ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check,autoformat
+/dev/block/platform/bootdevice/by-name/factory /factory ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check
 
 
 /dev/block/platform/bootdevice/by-name/nvcfg /mnt/vendor/nvcfg ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check,formattable
