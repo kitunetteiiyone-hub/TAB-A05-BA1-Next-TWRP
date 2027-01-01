@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab
 
 
 def align4(value):
@@ -349,6 +349,34 @@ class RecoveryServiceAndPropertyTests(unittest.TestCase):
         props = "xro.boot.hardware=mt8168\nro.board.platform=mt8168"
         errors = validate_recovery_properties(props)
         self.assertIn("ro.boot.hardware=mt8168 missing from recovery properties", errors)
+
+
+class FactoryFstabProtectionTests(unittest.TestCase):
+    def test_android_factory_row_without_autoformat(self):
+        text = "# comment\n/dev/block/by-name/factory /factory ext4 ro wait,check"
+        self.assertEqual(validate_android_factory_fstab(text, "fstab.mt8168"), [])
+
+    def test_android_factory_autoformat_is_rejected(self):
+        text = "/dev/block/by-name/factory /factory ext4 rw wait,autoformat"
+        errors = validate_android_factory_fstab(text, "fstab.mt8168")
+        self.assertIn("/factory autoformat remains in fstab.mt8168", errors)
+
+    def test_android_duplicate_factory_rows_are_rejected(self):
+        row = "/dev/block/by-name/factory /factory ext4 ro wait"
+        errors = validate_android_factory_fstab(row + "\n" + row, "recovery.fstab")
+        self.assertIn("expected exactly one /factory row in recovery.fstab", errors)
+
+    def test_twrp_factory_entry_is_protected(self):
+        self.assertEqual(
+            validate_twrp_factory_fstab("/factory ext4 /dev/block/by-name/factory flags=display"),
+            [],
+        )
+
+    def test_twrp_wipeable_factory_entry_is_rejected(self):
+        errors = validate_twrp_factory_fstab(
+            "/factory ext4 /dev/block/by-name/factory flags=wipeingui"
+        )
+        self.assertIn("/factory is exposed as wipeable/formattable in TWRP fstab", errors)
 
 
 if __name__ == "__main__":
