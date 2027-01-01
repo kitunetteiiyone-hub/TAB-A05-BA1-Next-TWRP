@@ -3,8 +3,9 @@
 import tempfile
 import unittest
 from pathlib import Path
+import struct
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
 
 
 def align4(value):
@@ -475,6 +476,63 @@ class VoldImportValidationTests(unittest.TestCase):
             "vold-decrypt import missing: /init.recovery.vold_decrypt.keymaster-3-0.rc",
             errors,
         )
+
+
+def make_fdt(structure, strings=b"compatible\\0"):
+    strings_offset = 40 + len(structure)
+    total = strings_offset + len(strings)
+    header = struct.pack(
+        ">10I",
+        0xD00DFEED, total, 40, strings_offset, 40,
+        17, 16, 0, len(strings), len(structure),
+    )
+    return header + structure + strings
+
+
+def fdt_node_property(value=b"demo\\0"):
+    structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+    structure += struct.pack(">III", 3, len(value), 0) + value
+    structure += b"\\0" * ((-len(value)) % 4)
+    structure += struct.pack(">II", 2, 9)
+    return structure
+
+
+class FdtParserTests(unittest.TestCase):
+    def test_valid_fdt_property(self):
+        blob = make_fdt(fdt_node_property())
+        size, props = parse_fdt_properties(blob)
+        self.assertEqual(size, len(blob))
+        self.assertEqual(props[("/", "compatible")], b"demo\\0")
+
+    def test_truncated_header_rejected(self):
+        with self.assertRaisesRegex(ValueError, "truncated FDT header"):
+            parse_fdt_properties(b"short")
+
+    def test_invalid_magic_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        blob[0:4] = b"NOPE"
+        with self.assertRaisesRegex(ValueError, "invalid FDT magic"):
+            parse_fdt_properties(bytes(blob))
+
+    def test_total_size_beyond_input_rejected(self):
+        blob = bytearray(make_fdt(fdt_node_property()))
+        struct.pack_into(">I", blob, 4, len(blob) + 20)
+        with self.assertRaisesRegex(ValueError, "invalid FDT total size"):
+            parse_fdt_properties(bytes(blob))
+
+    def test_property_name_offset_rejected(self):
+        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure += struct.pack(">III", 3, 1, 99) + b"x\\0\\0\\0"
+        structure += struct.pack(">II", 2, 9)
+        blob = make_fdt(structure)
+        with self.assertRaisesRegex(ValueError, "invalid FDT property-name offset"):
+            parse_fdt_properties(blob)
+
+    def test_unknown_structure_token_rejected(self):
+        structure = struct.pack(">II", 1, 0) + struct.pack(">I", 77)
+        blob = make_fdt(structure)
+        with self.assertRaisesRegex(ValueError, "unknown FDT structure token"):
+            parse_fdt_properties(blob)
 
 
 if __name__ == "__main__":
