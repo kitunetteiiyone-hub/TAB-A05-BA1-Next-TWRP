@@ -23,6 +23,9 @@ CORE_ELFS = [
     "sbin/ueventd",
     "sbin/adbd",
     "sbin/recovery",
+    "vendor/lib64/hw/keystore.mt8168.so",
+    "vendor/lib64/hw/gatekeeper.mt8168.so",
+    "vendor/lib64/libtz_uree.so",
 ]
 REQUIRED = CORE_ELFS + [
     "sbin/ld.config.txt",
@@ -31,6 +34,7 @@ REQUIRED = CORE_ELFS + [
     "init.recovery.service.rc",
     "ueventd.mt8168.rc",
     "prop.default",
+    "plat_hwservice_contexts",
 ]
 SEARCH_DIRS = ["sbin", "system/lib64", "vendor/lib64", "odm/lib64"]
 START_ELFS = CORE_ELFS
@@ -143,6 +147,22 @@ def main():
         prop_default = (root / "prop.default").read_text(errors="replace")
         if not re.search(r"^ro.boot.hardware=mt8168$", prop_default, re.MULTILINE):
             raise SystemExit("FAIL: ro.boot.hardware=mt8168 missing from recovery properties")
+        if not re.search(r"^ro.board.platform=mt8168$", prop_default, re.MULTILINE):
+            raise SystemExit("FAIL: ro.board.platform=mt8168 missing from recovery properties")
+
+        boot_cmdline = (
+            blob[64:64 + 512] + blob[608:608 + 1024]
+        ).split(b"\\0", 1)[0].decode("ascii", "replace")
+        if not re.search(r"(?:^|\\s)androidboot.hardware=mt8168(?:\\s|$)", boot_cmdline):
+            raise SystemExit("FAIL: androidboot.hardware=mt8168 missing from boot image command line")
+
+        hwservice_contexts = (root / "plat_hwservice_contexts").read_text(errors="replace")
+        for interface in (
+            "android.hardware.keymaster::IKeymasterDevice",
+            "android.hardware.gatekeeper::IGatekeeper",
+        ):
+            if interface not in hwservice_contexts:
+                raise SystemExit(f"FAIL: missing HIDL service context for {interface}")
 
         ueventd_mtk = (root / "ueventd.mt8168.rc").read_text(errors="replace")
         if not re.search(r"^/dev/trustzone\s+0660\s+system\s+drmrpc$", ueventd_mtk, re.MULTILINE):
