@@ -150,6 +150,8 @@ jobs:
 
       - name: Report compiler cache statistics
         if: always()
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ctz-ccache
         run: ccache --show-stats || true
 
       - name: Save compiler cache
