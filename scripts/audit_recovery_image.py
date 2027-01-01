@@ -163,6 +163,23 @@ def extract_service_stanza(lines, service_name, executable):
 
 
 
+
+def validate_init_imports(main_init, expected_imports, entries, hardware, stale_imports=()):
+    """Return missing, unresolved, and stale init import errors."""
+    errors = []
+    for import_path in expected_imports:
+        if f"import {import_path}" not in main_init:
+            errors.append(f"missing init import: {import_path}")
+            continue
+        resolved = import_path.replace("${ro.hardware}", hardware).lstrip("/")
+        if resolved not in entries:
+            errors.append(f"init import target missing from ramdisk: {resolved}")
+    for stale_import in stale_imports:
+        if f"import {stale_import}" in main_init:
+            errors.append(f"stale optional init import remains: {stale_import}")
+    return errors
+
+
 def validate_service_config(lines, service_specs, required_starts):
     """Return human-readable init service configuration errors."""
     errors = []
@@ -360,15 +377,15 @@ def main():
             "/init.recovery.vold_decrypt.rc",
             "/init.recovery.\u0024{ro.hardware}.rc",
         )
-        for import_path in expected_imports:
-            if f"import {import_path}" not in main_init:
-                raise SystemExit(f"FAIL: missing init import: {import_path}")
-            resolved = import_path.replace("\u0024{ro.hardware}", "mt8168").lstrip("/")
-            if resolved not in entries:
-                raise SystemExit(f"FAIL: init import target missing from ramdisk: {resolved}")
-        for stale_import in ("/init.recovery.logd.rc", "/init.recovery.nano.rc"):
-            if f"import {stale_import}" in main_init:
-                raise SystemExit(f"FAIL: stale optional init import remains: {stale_import}")
+        import_errors = validate_init_imports(
+            main_init,
+            expected_imports,
+            entries,
+            "mt8168",
+            ("/init.recovery.logd.rc", "/init.recovery.nano.rc"),
+        )
+        if import_errors:
+            raise SystemExit("FAIL: " + "; ".join(import_errors))
 
         # Guard against accidental factory-partition autoformat in either Android-style fstab.
         for fstab_rel in ("etc/recovery.fstab", "fstab.mt8168"):
