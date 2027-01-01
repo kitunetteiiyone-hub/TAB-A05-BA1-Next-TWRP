@@ -25,3 +25,7 @@ jobs:
           python-version: "3.11"
       - name: Run CPIO parser unit tests
         run: python -m unittest discover -s scripts -p "test_audit_recovery_image.py" -v
+
+
+      - name: Compile audit modules
+        run: python -m py_compile scripts/audit_recovery_image.py scripts/test_audit_recovery_image.py
