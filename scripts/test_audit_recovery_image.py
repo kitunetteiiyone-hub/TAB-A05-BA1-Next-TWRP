@@ -232,7 +232,7 @@ class InitServiceValidationTests(unittest.TestCase):
         ]
         stanza = extract_service_stanza(lines, "keymaster-3-0", "/sbin/keymaster")
         self.assertIn("# keep this comment", stanza)
-        self.assertIn("\\n\\n", stanza)
+        self.assertIn("\n\n", stanza)
 
 
 if __name__ == "__main__":
