@@ -124,6 +124,8 @@ Earlier device inventory (2027-01-01 23:43 JST) recorded `global.adb_enabled=1`;
 
 Known access limitation: the user previously attempted to open Developer Options but encountered a password prompt and could not proceed. This was already established in an earlier conversation room. Treat the current Developer Options USB debugging state as unknown/inaccessible; do not ask the user to reopen that screen or attempt to bypass its password gate.
 
+Additional user recollection about the timing (2027-01-02): the user clarified that the accidental tap was on the Benesse 「スタート」 control, not a separate control labelled 「はじめる」. They report that the screen visibly changed briefly after the tap, then they quickly returned. The user suspects this may be related to the subsequent ADB disappearance. This is a temporal clue only: no direct evidence yet proves that the Start action changed USB mode, disabled ADB, restarted a service, or caused the disconnect. Record as a hypothesis, not a diagnosis.
+
 Next safe checks:
 - Inspect the full IORegistry subtree and USB interface descriptors for TAB-A05-BA1 from macOS.
 - If a normal USB notification is visible without entering protected settings, record its displayed USB mode; do not change it unless the device offers an ordinary supported option and the user understands the impact.
