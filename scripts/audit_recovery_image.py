@@ -340,6 +340,48 @@ def dynamic_info(path):
     return needed, soname.group(1) if soname else None
 
 
+def resolve_elf_dependency_graph(entries, root, start_elfs, search_dirs, info_reader=dynamic_info):
+    """Resolve reachable ELF dependencies using the configured directory order."""
+    sonames = {}
+    for rel in entries:
+        path = root / rel
+        if not path.is_file() or path.is_symlink():
+            continue
+        info = info_reader(path)
+        if info and info[1]:
+            sonames.setdefault(info[1], []).append(rel)
+
+    queue = list(start_elfs)
+    visited = set()
+    missing_edges = []
+    unreadable = []
+    while queue:
+        rel = queue.pop(0)
+        if rel in visited:
+            continue
+        visited.add(rel)
+        info = info_reader(root / rel)
+        if info is None:
+            unreadable.append(rel)
+            continue
+        needed, _ = info
+        for dep in needed:
+            candidates = []
+            for directory in search_dirs:
+                candidate = f"{directory}/{dep}"
+                if candidate in entries and (root / candidate).exists():
+                    candidates.append(candidate)
+            if not candidates and dep in sonames:
+                candidates = sonames[dep]
+            if not candidates:
+                missing_edges.append((rel, dep))
+            else:
+                candidate = candidates[0]
+                if candidate not in visited:
+                    queue.append(candidate)
+    return visited, missing_edges, unreadable
+
+
 def parse_fdt_properties(data):
     if len(data) < 40:
         raise ValueError("truncated FDT header")
@@ -607,41 +649,13 @@ def main():
         if "namespace.default.search.paths += /vendor/${LIB}" not in config:
             raise SystemExit("FAIL: linker config does not search vendor libraries")
 
-        sonames = {}
-        for rel in entries:
-            path = root / rel
-            if not path.is_file() or path.is_symlink():
-                continue
-            info = dynamic_info(path)
-            if info and info[1]:
-                sonames.setdefault(info[1], []).append(rel)
-
-        queue = list(START_ELFS)
-        visited = set()
-        missing_edges = []
-        while queue:
-            rel = queue.pop(0)
-            if rel in visited:
-                continue
-            visited.add(rel)
-            info = dynamic_info(root / rel)
-            if info is None:
-                raise SystemExit(f"FAIL: required ELF is unreadable: {rel}")
-            needed, _ = info
-            for dep in needed:
-                candidates = []
-                for directory in SEARCH_DIRS:
-                    candidate = f"{directory}/{dep}"
-                    if candidate in entries and (root / candidate).exists():
-                        candidates.append(candidate)
-                if not candidates and dep in sonames:
-                    candidates = sonames[dep]
-                if not candidates:
-                    missing_edges.append((rel, dep))
-                else:
-                    candidate = candidates[0]
-                    if candidate not in visited:
-                        queue.append(candidate)
+        visited, missing_edges, unreadable = resolve_elf_dependency_graph(
+            entries, root, START_ELFS, SEARCH_DIRS
+        )
+        if unreadable:
+            raise SystemExit(
+                "FAIL: required ELF is unreadable: " + ", ".join(unreadable)
+            )
 
         if missing_edges:
             for source, dep in missing_edges:
