@@ -535,5 +535,43 @@ class FdtParserTests(unittest.TestCase):
             parse_fdt_properties(blob)
 
 
+    def test_unbalanced_end_node_rejected(self):
+        blob = make_fdt(struct.pack(">I", 2))
+        with self.assertRaisesRegex(ValueError, "unbalanced FDT end-node"):
+            parse_fdt_properties(blob)
+
+    def test_unterminated_node_name_rejected(self):
+        blob = make_fdt(struct.pack(">I", 1) + b"node")
+        with self.assertRaisesRegex(ValueError, "unterminated FDT node name"):
+            parse_fdt_properties(blob)
+
+    def test_truncated_property_header_rejected(self):
+        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0" + struct.pack(">I", 3)
+        blob = make_fdt(structure)
+        with self.assertRaisesRegex(ValueError, "truncated FDT property header"):
+            parse_fdt_properties(blob)
+
+    def test_truncated_property_value_rejected(self):
+        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure += struct.pack(">III", 3, 5, 0) + b"x"
+        blob = make_fdt(structure)
+        with self.assertRaisesRegex(ValueError, "FDT property exceeds structure block"):
+            parse_fdt_properties(blob)
+
+    def test_unterminated_property_name_rejected(self):
+        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure += struct.pack(">III", 3, 1, 0) + b"x\\0\\0\\0"
+        structure += struct.pack(">II", 2, 9)
+        blob = make_fdt(structure, b"compatible")
+        with self.assertRaisesRegex(ValueError, "unterminated FDT property name"):
+            parse_fdt_properties(blob)
+
+    def test_incomplete_node_structure_rejected(self):
+        structure = struct.pack(">II", 1, 0) + struct.pack(">I", 9)
+        blob = make_fdt(structure)
+        with self.assertRaisesRegex(ValueError, "incomplete FDT structure"):
+            parse_fdt_properties(blob)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
