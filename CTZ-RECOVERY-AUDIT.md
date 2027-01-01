@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01):** CI build #19 succeeded for commit `eea9adaf595f16b4c0c8d5b709424db53f068a94`. Follow-up static audits have parsed the prebuilt DT table and overlay fixups and inventoried recovery init/fstab paths. No confirmed boot-stopping defect has been established, but exact board-to-overlay matching, factory-fstab consumer behavior, and all runtime behavior remain unverified. No real-device boot, flash, root, or data-decryption test has been performed.
+> **Current status (2027-01-01; audit refreshed):** The latest successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). The current branch head is documentation-only commit `faba93ed9b0958b076f96abd320f2b4e5b157df3`; it does not have a newer build. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property, DTBO-structure and fstab-selection checks have been recorded. This is **build- and static-audit-validated only**, not tablet-tested. Exact overlay-to-device matching, the remaining Android-fstab `autoformat` consumer question, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -11,7 +11,7 @@
 - Bootloader reports `unlocked: no` and `secure: yes`
 - `/data`: ext4 FDE; successful TWRP decryption/mount is not yet established
 - Work branch: `work/ctz-0101000-twrp-safety`
-- Build commit: `59e72a99bc558bdb8ce392a2a3c9d61eefccadc5`
+- Latest successfully built image commit: `eea9adaf595f16b4c0c8d5b709424db53f068a94` (CI run #19). Current documentation branch head: `faba93ed9b0958b076f96abd320f2b4e5b157df3`.
 
 ## CI build #3
 
@@ -22,7 +22,9 @@
 - SHA-256: `5e9dae8059edc8e995e3fde9eed384286e780707be4313444ee3d76500c168f7`
 - Android boot image magic `ANDROID!` confirmed.
 
-## Static audit — first two passes (2027-01-01)
+## Historical baseline — first two passes (2027-01-01)
+
+> The findings in this initial pass are historical. Later sections below supersede the preliminary fstab, init-import and MTP assessments.
 
 ### Confirmed
 - [x] Boot image header is readable; page size is 2048 bytes.
@@ -54,18 +56,20 @@
 - [x] Confirm appended MT8168-related FDT/DTB is structurally valid
 - [x] Inspect TWRP fstab, MTP exclusion markers, core executable architecture and service paths
 
-### Pending
-- [ ] Resolve whether the Android fstab `/factory` `autoformat` flag can be reached by any recovery startup consumer; retain a no-write policy until resolved
-- [ ] Confirm missing init imports are harmless or correct the imports
-- [ ] Audit remaining ramdisk init services, permissions, SELinux contexts and required binaries
-- [ ] Decide whether to remove or retain dormant MTP init hooks, then rebuild only if justified
-- [x] Parse DT table header, sole entry metadata, FDT structure, overlay fragment count and external/local fixup inventory
-- [ ] Confirm the overlay's referenced symbols and selected panel/touch nodes against a trusted stock base FDT and actual hardware
-- [ ] Establish whether a documented, evidence-backed bootloader unlock or temporary-boot path exists
-- [ ] Only if a genuinely non-writing boot path is available, consider a temporary boot test
-- [ ] Verify display, touch, ADB and partition detection on-device
-- [ ] Test /data decryption and mount capability
-- [ ] Evaluate root and general-purpose Android options only after the above results
+### Remaining limitations (not build blockers proven by current evidence)
+- [ ] Determine the exact consumer path, if any, for the Android-style fstab autoformat option on /factory. Current evidence does not show it executing during recovery startup; keep /factory excluded from any test.
+- [ ] Compare all DTBO fixup target symbols and selected panel/touch nodes with a trusted stock base FDT and verified hardware identity. Those references are not available in the current evidence set.
+- [ ] Obtain authoritative, version-matched kernel/TEE documentation or existing read-only evidence for /dev/trustzone, /dev/tzmem, UREE calls and Keymaster/Gatekeeper runtime behavior. Current evidence is static only.
+- [ ] Runtime display, touch, physical USB/ADB transport, partition discovery and /data FDE decryption remain untested. No safe, verified non-writing boot route is established; no device-side test is authorized or proposed in this audit.
+- [ ] Keep root/general-purpose OS work out of scope until compatibility and device operation can be established through an independently safe and authorized route.
+
+### Closed at static/build level
+- [x] Remove the two absent optional init imports (logd and nano); run #19 built successfully after the change.
+- [x] Verify generated init.recovery.service.rc and /sbin/recovery service path through the CI ramdisk audit.
+- [x] Check required init imports, MTK crypto service declarations, HIDL/VINTF handoff, hardware boot properties, TrustZone permission rule, ADB startup trigger and recursive ELF dependencies in the CI audit.
+- [x] Trace TeamWin fstab selection: existing /etc/twrp.fstab is selected; /factory does not gain GUI wipe/format capability from its TWRP flags.
+- [x] Retain MTP init hooks rather than removing shared USB gadget logic blindly; TWRP MTP support is excluded, while conditional init handlers remain present.
+- [x] Parse DT table header, sole entry metadata, FDT structure, overlay fragment count and external/local fixup inventory.
 
 ## Constraints
 
@@ -673,3 +677,21 @@
 - The Android 9 TeamWin `partition.cpp` source includes the TWRP fstab-line parser (`Process_Fstab_Line`), but the static source check does not establish every code path by which the packaged Android fstab might be consumed by init or recovery libraries.
 - Disposition: the Android fstab's `autoformat` flag remains a configuration hazard worth resolving, but current evidence does **not** demonstrate that it is executed during recovery startup. Do not treat the GUI-only TWRP entry as proof that every other consumer ignores the Android fstab. No device test or partition operation is authorized by this audit.
 - References: TeamWin Android 9 `partition.cpp`: https://github.com/TeamWin/android_bootable_recovery/blob/android-9.0/partition.cpp ; device `recovery.fstab` and `twrp.fstab` are tracked in this repository.
+
+## Final disposition for the current safe audit scope (2027-01-01)
+
+### What is validated
+- CI run #19 built the current recovery source configuration successfully and passed the image/ramdisk audit. The image is exactly 16 MiB, matching (not smaller than) the reported recovery partition capacity.
+- The audit script checks the boot image structure, expected init imports and service declarations, MT8168 boot properties, SELinux boot argument, ADB startup path, vendor VINTF handoff, Keymaster/Gatekeeper HIDL contexts, required vendor ELF components and recursive ordinary ELF dependency closure.
+- Static DTBO container and overlay metadata have been parsed. This is a structural consistency check only.
+- TeamWin's TWRP fstab selection and /factory GUI wipe flags have been traced. The separate Android fstab autoformat question is not proven to execute, and is deliberately left as a residual uncertainty.
+- The two missing optional imports were removed from the source and the resulting source revision passed CI run #19.
+
+### What is not validated
+- The tablet has not booted this image. No live display, touch, USB, ADB, partition, TEE, Keymaster, Gatekeeper or decryption behavior has been observed.
+- The bootloader remains reported as locked and secure. No non-writing boot route is established.
+- The exact DTBO-to-stock-base-FDT/hardware match and the Android fstab autoformat runtime consumer remain unresolved.
+- A successful CI build is not evidence that this recovery image can be started on the tablet or that it can decrypt /data.
+
+### Stop condition
+The safe, source-and-build audit is complete to the extent supported by the current repository and CI evidence. The remaining items require evidence unavailable from static repository inspection or would require device-security changes / device-side operations outside this audit's scope. Do not describe the tablet as recovered, unlocked, rooted, or running TWRP. Do not treat the image artifact as ready to flash.
