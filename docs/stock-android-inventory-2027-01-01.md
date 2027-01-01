@@ -118,16 +118,16 @@ The user ran `ioreg -p IOUSB -w 0 -l` and reported the following device-level pr
 
 macOS IORegistry showed the TAB-A05-BA1 under its USB 2.0 hub as an active `IOUSBHostDevice`, so physical USB enumeration is observed. In the same session, `adb version` returned Android Debug Bridge 1.0.41, version 37.0.3-16887417, installed at `/opt/homebrew/bin/adb`; `adb devices -l` returned an empty list.
 
-The decimal USB IDs convert to VID:PID `0E8D:2008`. Debian's Android USB rules classify MediaTek `0E8D:2008` as an MTP-only configuration, while listing `0E8D:200A` as MTP+CDC+ADB and `0E8D:201D` as MTP+ADB. This is external generic device-rule evidence, not a model-specific TAB-A05-BA1 specification. It is consistent with the current device exposing a USB configuration without an ADB interface, and is a strong lead for the missing ADB enumeration, but is not conclusive on its own.
+The decimal USB IDs convert to VID:PID `0E8D:2008`. Debian's Android USB rules contain a generic MediaTek-family comment mapping `2008=mtp`, `200a=mtp,cdc,adb`, and `201d=mtp,adb` under a note for MT65xx/67xx devices. This is external generic device-rule evidence, not a model-specific TAB-A05-BA1 specification (the tablet's reported SoC is MT8168A). The ID is therefore a lead consistent with a non-ADB USB configuration, but does not by itself prove which interfaces this particular tablet exposes. Inspecting its actual interface descriptors is still necessary.
 
 Earlier device inventory (2027-01-01 23:43 JST) recorded `global.adb_enabled=1`; that value is a snapshot from an earlier session and does not prove the ADB USB interface is currently being exposed. No changes to tablet settings were performed during this USB check.
 
-Known access limitation: the user previously attempted to open Developer Options but encountered a password prompt and could not proceed. Treat the current Developer Options USB debugging state as unknown/inaccessible; do not ask the user to reopen that screen or attempt to bypass its password gate.
+Known access limitation: the user previously attempted to open Developer Options but encountered a password prompt and could not proceed. This was already established in an earlier conversation room. Treat the current Developer Options USB debugging state as unknown/inaccessible; do not ask the user to reopen that screen or attempt to bypass its password gate.
 
 Next safe checks:
 - Inspect the full IORegistry subtree and USB interface descriptors for TAB-A05-BA1 from macOS.
 - If a normal USB notification is visible without entering protected settings, record its displayed USB mode; do not change it unless the device offers an ordinary supported option and the user understands the impact.
-- Do not install drivers on macOS or modify device USB configuration based only on the generic VID/PID rule; first confirm the interface descriptors.
+- Do not install drivers on macOS or modify device USB configuration based only on generic VID:PID mappings; first confirm the interface descriptors.
 
 ## Web and files
 
