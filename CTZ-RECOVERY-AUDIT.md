@@ -449,3 +449,29 @@
 - [ ] Verify Keymaster/Gatekeeper HIDL registration and encrypted /data decryption through a verified safe boot route.
 
 - 2027-01-01: Static HAL lookup path is now consistent with the MT8168 module packaged in the artifact. TrustZone node DAC setup exists; SELinux maps it generically and recovery is configured to become permissive. Runtime TEE access remains untested. No source init change or device-side operation was made.
+
+
+## Static audit — Optional MTK attestation helper dynamically loaded by Keymaster (2027-01-01)
+
+### Finding from ARM64 disassembly
+- Inspected `keystore.mt8168.so` beyond its ELF `DT_NEEDED` list using ARM64 disassembly.
+- The module contains a function that calls `dlopen("liburee_meta_drmkeyinstall_v2.so", RTLD_NOW)`, then resolves the symbols `get_encrypt_drmkey` and `free_encrypt_drmkey` with `dlsym()`.
+- That loader is called from a code path that subsequently constructs a `keymaster::AttestKeyRequest` and invokes its `SetKeyMaterial()` method. The surrounding strings refer to importing an attestation keybox and retrieving an encrypted attestation key.
+- `liburee_meta_drmkeyinstall_v2.so` is **not present** in the extracted recovery ramdisk. It is also not listed among the current device-tree recovery payload paths.
+- Public MediaTek-derived proprietary file lists package this library with DRM-related vendor components, which is consistent with an attestation/DRM helper rather than a normal ELF dependency of the Keymaster service. This cross-device evidence is contextual only; it does not prove the exact TAB-A05-BA1 vendor partition contents.
+
+### Impact assessment
+- The missing helper is dynamically loaded, not declared in the module's `DT_NEEDED` table. It is reached through the Keymaster attestation request path, not by the ordinary module-load path itself.
+- Current best assessment: **hardware key attestation / DRM-keybox support may be unavailable in this recovery image** unless the helper is available from a mounted stock vendor partition at runtime. This does not, by itself, establish that ordinary Keymaster operations needed for FDE password processing are broken.
+- Do not copy the helper blindly into the image: the current recovery image is already exactly 16 MiB, equal to the reported partition limit. A size-neutral packaging strategy and exact device-matched binary provenance would be required.
+- The TWRP fstab declares a vendor mount point, but the helper's presence in the tablet's original vendor partition has not been independently inspected. Do not assume the partition will be mounted or that the library will be available to this recovery service.
+- No change was made to the recovery image or source based on this finding.
+
+### Checklist update
+- [x] Identify the dynamic `dlopen()` target and its two dynamically resolved function names.
+- [x] Trace the loader call into the Keymaster attestation-request code path.
+- [x] Confirm the helper is absent from the currently extracted recovery ramdisk.
+- [ ] Determine whether the exact stock TAB-A05-BA1 vendor partition contains this helper and whether the recovery service can resolve it when needed.
+- [ ] Keep attestation support separate from the FDE-decryption acceptance criteria; verify FDE operations independently through a safe runtime test.
+
+- 2027-01-01: Found a missing dynamically loaded helper specific to the Keymaster attestation/DRM-keybox path. Classified as a likely optional attestation limitation, not a confirmed FDE blocker. No image or tablet state was changed.
