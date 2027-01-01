@@ -574,3 +574,14 @@
 - No tablet-side operation, unlock, flash, wipe, or format was performed.
 
 - 2027-01-01: Corrected the hardware-property ordering assessment and added an explicit MT8168 kernel command-line identity plus static checks for dynamically selected vendor HAL modules.
+
+
+## Static audit — UREE device-node usage distinction (run #16 artifact, 2027-01-01)
+
+- Inspected the dynamic undefined-symbol tables of the packaged `vendor/lib64/hw/keystore.mt8168.so` and `vendor/lib64/hw/gatekeeper.mt8168.so`.
+- Both modules import the normal UREE session/shared-memory calls (`UREE_CreateSession`, `UREE_RegisterSharedmemWithTag`, `UREE_TeeServiceCall`, `UREE_UnregisterSharedmem`, and `UREE_CloseSession`).
+- Neither module imports `UREE_ReleaseTzmem` or `UREE_AppendTzmem`. Those names and the `/dev/tzmem` path occur in the general `libtz_uree.so` library, but their mere presence in that library does not establish that the Keymaster/Gatekeeper paths used for ordinary FDE operations call them.
+- Current disposition: `/dev/trustzone` is the directly evidenced device-node requirement for the packaged MTK HAL path and has a specific ueventd permission rule. `/dev/tzmem` remains an optional/unverified library capability, not a demonstrated FDE blocker. The exact stock 4.14.87 kernel driver source is still unavailable, so do not claim the node is created or required.
+- No source or device change was made for this finding.
+
+- 2027-01-01: Distinguished optional TZMEM APIs from the UREE calls actually imported by the Keymaster/Gatekeeper vendor modules.
