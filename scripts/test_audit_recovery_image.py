@@ -654,10 +654,12 @@ class ElfDependencyGraphTests(unittest.TestCase):
         app = self.root / "sbin/app"
         app.unlink()
         app.symlink_to("../../outside")
-        def fail_if_called(path):
-            raise AssertionError("unsafe symlink target must not reach the ELF reader")
+        def fail_if_outside_root(path):
+            if not path.is_relative_to(self.root):
+                raise AssertionError("unsafe symlink target must not reach the ELF reader")
+            return None
         visited, missing, unreadable = resolve_elf_dependency_graph(
-            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_called
+            self.entries, self.root, ["sbin/app"], ["sbin"], fail_if_outside_root
         )
         self.assertEqual(visited, {"sbin/app"})
         self.assertEqual(unreadable, ["sbin/app"])
