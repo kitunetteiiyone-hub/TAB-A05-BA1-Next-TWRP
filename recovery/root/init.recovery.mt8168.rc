@@ -89,7 +89,8 @@ on property:crypto.ready=0
     stop gatekeeper-1-0
     stop servicemanager
 
-on property:vendor.sys.listeners.registered=true
+# Start the crypto HALs after hwservicemanager is running and recovery crypto init is ready.
+on property:init.svc.hwservicemanager=running && property:crypto.ready=1
     start keymaster-3-0
     start gatekeeper-1-0
     start servicemanager
