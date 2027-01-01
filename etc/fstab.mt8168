@@ -20,6 +20,7 @@
 
 /dev/block/platform/bootdevice/by-name/nvdata /mnt/vendor/nvdata ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check,formattable
 # 119 "vendor/mediatek/proprietary/hardware/fstab/mt8168/fstab.in"
+# /factory is intentionally not autoformatted by recovery; preserve its contents.
 /dev/block/platform/bootdevice/by-name/factory /factory ext4 noatime,nosuid,nodev,noauto_da_alloc,discard wait,check
 
 
