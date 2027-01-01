@@ -762,3 +762,5 @@ The safe, source-and-build audit is complete to the extent supported by the curr
 ### Automated DTBO guard
 - Extended `scripts/audit_recovery_image.py` to extract the base FDT appended to the gzip kernel, locate the recovery DTBO FDT after the ramdisk, parse both FDT structures, require every external overlay fixup to resolve against `/__symbols__`, require the four expected panel/touch compatibles, and require `androidboot.dtbo_idx=0`.
 - CI run #45 is testing this new parser against the rebuilt image. The manual run #19 artifact comparison above passed 44/44; the automated guard is not marked CI-validated until run #45 succeeds.
+### Default-branch BoardConfig alignment
+- The default `yoko` branch had an additional `androidboot.vbmeta.device_state=unlocked` kernel command-line property that was absent from the maintained work branch. Replaced the default-branch `BoardConfig.mk` with the maintained configuration, removing that false unlocked-state declaration and aligning the hardware identity, security patch level and MTP exclusion settings. No bootloader state was changed; the tablet remains reported as locked.
