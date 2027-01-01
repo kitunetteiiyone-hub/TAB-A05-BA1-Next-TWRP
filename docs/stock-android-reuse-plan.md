@@ -47,3 +47,22 @@ Not yet evidenced in the repository: installed package inventory, resolved HOME 
 ## Reporting rule
 
 Treat this inventory as a snapshot, not a permanent device property. Redact any account names or personal app information before publishing the report. Classify conclusions as runtime-observed, source-derived, inferred, or unverified.
+
+
+## First actual inventory (2027-01-01)
+
+See [stock-android-inventory-2027-01-01.md](stock-android-inventory-2027-01-01.md) for the sanitized runtime snapshot.
+
+Key results:
+- About 3.0 GB MemAvailable and 11 GB free under /data at collection time.
+- Launcher3, AOSP browser, DocumentsUI, and a vendor Chromium WebView package are installed.
+- No Google / GMS / Play Store package was returned by the package-name filters.
+- HOME resolved to Android ResolverActivity with isDefault=false, likely because no preferred HOME handler is selected. Launcher3 exists; the installed CPad Customize Tool may also expose a HOME activity.
+- Security patch is 2021-11-05. Keep sensitive sign-ins off the device until browser/WebView versions and security posture are checked.
+
+## Next low-risk checks
+
+- Query installed package version metadata and WebView provider version using read-only ADB.
+- Confirm HOME-capable activities without changing defaults.
+- In the CPad Customize Tool, inspect the ordinary UI only; do not enable device-owner, uninstall-blocking, or persistent-ADB functions.
+- Compare Android 9-compatible launchers before choosing one. Grace Launcher is a plausible tablet-oriented candidate (Android 9+, tablet layout support, no Internet permission); Hex Launcher is a smaller/minimalist alternative (Android 8+, no Internet capability). Validate exact release artifacts and compatibility before installing.
