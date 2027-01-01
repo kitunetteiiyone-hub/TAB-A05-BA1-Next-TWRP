@@ -1,0 +1,11 @@
+# Private signing material and local build credentials
+/keys/
+*.pem
+*.key
+
+# Local Android build outputs
+/out/
+/.repo/
+/workspace/
+*.img
+*.zip
