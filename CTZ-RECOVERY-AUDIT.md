@@ -630,3 +630,16 @@
 - Android 9 init continues parsing after an import read failure, so these are non-fatal, but they create avoidable boot-log noise. Planned cleanup: remove only those two stale import lines, retain all functional imports, and add an import-integrity assertion to the CI audit script. This cleanup will be rebuilt and checked after run #18 completes.
 
 - 2027-01-01: Complete ramdisk import inventory confirmed two stale optional imports and no other unresolved import targets.
+
+
+## Build-log warning review — run #16 (2027-01-01)
+
+- Reviewed the completed run #16 build log rather than relying only on the green job conclusion.
+- The recovery build completed successfully; no compiler error, linker undefined reference, failed Ninja target, or unresolved build dependency was found in the scanned log.
+- Non-fatal warnings observed:
+  - `BOARD_SEPOLICY_VERS` is not explicitly set, so the Android 9 build defaults it to the current platform policy version. No policy compilation failure occurred.
+  - Duplicate build rules were reported for the generic charger `battery_fail.png` and `system/etc/mkshrc` targets. The build selected a final output and completed; these are not demonstrated recovery boot blockers.
+  - The kernel is intentionally supplied as a prebuilt image, so no kernel compilation occurs in this workflow.
+- No change was made for these warnings because none currently has evidence of a functional defect. Keep the exact runtime policy and charger UI behavior unverified.
+
+- 2027-01-01: Run #16 build log reviewed; warnings classified as non-fatal, with no build errors found.
