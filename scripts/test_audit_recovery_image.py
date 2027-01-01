@@ -513,14 +513,15 @@ class VoldImportValidationTests(unittest.TestCase):
 
 
 def make_fdt(structure, strings=b"compatible\0"):
-    strings_offset = 40 + len(structure)
+    strings_offset = align4(40 + len(structure))
+    padding = b"\\0" * (strings_offset - 40 - len(structure))
     total = strings_offset + len(strings)
     header = struct.pack(
         ">10I",
         0xD00DFEED, total, 40, strings_offset, 40,
         17, 16, 0, len(strings), len(structure),
     )
-    return header + structure + strings
+    return header + structure + padding + strings
 
 
 def fdt_node_property(value=b"demo\0"):
