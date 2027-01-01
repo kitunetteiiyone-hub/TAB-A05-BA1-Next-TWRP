@@ -132,3 +132,8 @@ The 2,924,944-byte uncompressed ramdisk file `sbin/libclang_rt.ubsan_standalone-
 - The Keymaster shared objects also have an undefined `__ubsan_handle_cfi_check_fail_abort` symbol, which the runtime provides.
 
 Conclusion: the large UBSan runtime is **not an unused-file removal candidate** under the current Keymaster build. Removing it without changing and validating the Keymaster build would break a declared runtime dependency. Keep it. Any future size reduction should target components only after their complete dynamic/static dependency and boot-time role have been checked.
+
+
+### Kernel binary identity cross-check
+
+The kernel segment extracted from the CI #51 `recovery.img` is 8,381,098 bytes. Its Git blob SHA-1, computed using Git's `blob <length>\\0<content>` object framing, is `33f2bdede66e5d903ff63cdb752b210d5b736321`, exactly matching the `prebuilt/kernel` blob SHA reported by GitHub for this branch. This confirms that the recovery image contains the repository's current prebuilt kernel byte-for-byte. It does **not** prove which exact source commit or build environment produced that prebuilt binary; the source-config evidence above remains a separately referenced public-source comparison.
