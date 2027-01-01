@@ -417,3 +417,35 @@
 - [ ] Keep runtime HAL registration and /data FDE decryption marked unverified until a genuinely safe boot test is available.
 
 - 2027-01-01: Found the MTK MTEE Keymaster/Gatekeeper linkage in the actual previously successful artifact. This refines the earlier dependency assessment: Keymaster's UREE dependency is reached through the dynamically selected `keystore.mt8168.so` module, not through a direct `DT_NEEDED` edge from `libkeymaster3device.so`. No device-side operation was performed.
+
+
+## Static audit — HAL module resolution and TrustZone device access (2027-01-01)
+
+### HAL module selection: strong positive result
+- Re-examined the previously extracted run #53096790699 artifact's actual `prop.default`, file layout and Keymaster hardware module.
+- Recovery properties include `ro.board.platform=mt8168` and `ro.boot.hardware=mt8168`. `ro.product.board` is `TAB-A05-BA1`; no explicit `ro.hardware` entry appears in `prop.default`.
+- The artifact contains `/vendor/lib64/hw/keystore.mt8168.so`, the expected 64-bit module filename for the MT8168 variant. The module has a direct `DT_NEEDED` dependency on `libtz_uree.so`, which is present at `/vendor/lib64/libtz_uree.so`.
+- Android 9 libhardware's `hw_get_module_by_class()` checks variant properties in order (`ro.hardware`, `ro.product.board`, `ro.board.platform`, `ro.arch`) and searches the standard vendor/system/odm HAL directories. Since the product-board variant does not match a present module but `ro.board.platform=mt8168` does, the configured properties and artifact layout provide a coherent route to `keystore.mt8168.so`.
+- This is a strong static match between the module-selection algorithm, properties and packaged module. The actual runtime property set and successful `dlopen()` are still not proven without recovery logs.
+
+### TrustZone node and SELinux: permission configuration exists, label is generic
+- `ueventd.mt8168.rc` explicitly configures `/dev/trustzone` as mode `0660`, owner `system`, group `drmrpc`.
+- The merged text `file_contexts` has a general `/dev(/.*)? -> u:object_r:device:s0` rule and no specific `/dev/trustzone` or `/dev/tzmem` rule. The compiled file-context table shows the same generic device mapping. The policy contains a `tee_device` type, but the inspected context mapping does not assign it to this node.
+- The recovery init declares `set_permissive` as a oneshot service with no `disabled` option. Its script invokes `setenforce 0`; the main init later executes `class_start default` on the boot event, which is the default service class. Thus the image is designed to switch SELinux to permissive during startup. This reduces the likelihood that an SELinux denial alone blocks UREE access, but it also means the recovery policy is intentionally non-enforcing. It is not a substitute for verifying the node exists, has the expected DAC permissions, and that the UREE ioctl/session calls work.
+- There is a possible startup-order race to verify: the MT8168 init starts `hwservicemanager` during `on init`, whereas the permissive helper is started through `class_start default` on `on boot`. Android 9 defers the one-time property-trigger evaluation until the boot event has completed; nevertheless, actual process start timing and AVC logs are not available from static inspection. Do not assume the permissive transition precedes every crypto HAL operation.
+
+### Init trigger syntax and current CI
+- Android 9 init supports combining property triggers with `&&`, and publishes `init.svc.<service>` states such as `running`; the chosen trigger syntax is valid for the pinned Android 9 init language.
+- The trigger still needs runtime verification: a successful build cannot prove that the action fires, that the Keymaster/Gatekeeper HIDL services register, or that FDE decryption succeeds.
+- CI run [53099543584](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53099543584) remains in progress at the latest check; Android source synchronization is the active step. It is building commit `2698d1986291bbb56fa7f80a6ea464e171d86365`. The later audit-only commit does not change the build source and is excluded from build triggers.
+
+### Checklist update
+- [x] Match the MT8168 board-platform property to the packaged `keystore.mt8168.so` HAL module.
+- [x] Confirm the module's UREE dependency and the presence of `libtz_uree.so`.
+- [x] Confirm the TrustZone node's ueventd mode/owner/group rule.
+- [x] Confirm Android 9 supports the combined property-trigger syntax.
+- [ ] Verify runtime HAL module selection and successful UREE session calls.
+- [ ] Verify actual SELinux mode and AVC behavior during crypto service startup.
+- [ ] Verify Keymaster/Gatekeeper HIDL registration and encrypted /data decryption through a verified safe boot route.
+
+- 2027-01-01: Static HAL lookup path is now consistent with the MT8168 module packaged in the artifact. TrustZone node DAC setup exists; SELinux maps it generically and recovery is configured to become permissive. Runtime TEE access remains untested. No source init change or device-side operation was made.
