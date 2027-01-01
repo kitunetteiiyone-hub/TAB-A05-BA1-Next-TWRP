@@ -165,3 +165,16 @@ A fresh extraction of the exact CI #51 artifact was used to review the CPIO inve
 ### Result
 
 The only plausible low-risk size experiment identified in this pass is a separate build retaining `en.xml` and `ja.xml` while excluding the other 18 locale files. This is an experiment, not an approved change; preserve the current full-language build as the baseline. No ramdisk contents or build settings were changed in this pass.
+
+
+### Language-resource build provenance cross-check
+
+The language inventory was correlated with the exact TWRP source revision in the build manifest (`TeamWin/android_bootable_recovery`, commit `90e5d9559065cfa8b2b9a5dbb1c5cb7a88f034fa`) and the CTZ device tree.
+
+- CTZ `BoardConfig.mk` sets `TW_EXTRA_LANGUAGES := false` and `TW_DEFAULT_LANGUAGE := ja`.
+- In that TWRP source revision, `gui/Android.mk` always adds `theme/common/languages` to `TWRP_RES`; it adds `theme/extra-languages/fonts` and `theme/extra-languages/languages` only when `TW_EXTRA_LANGUAGES=true`.
+- The device tree separately carries `recovery/root/twres/languages/ja.xml` and `recovery/root/twres/fonts/NotoSansCJKjp-Regular.ttf`, matching the Japanese resources found in the artifact.
+- Thus the other 18 locale XML files come from the common-language resource set, while Japanese is supplied by the device tree. The current false setting already excludes the extra Chinese locale/font set; it does not filter the common language set.
+- No built-in locale-selection variable was found in the inspected TWRP GUI makefile section. A future ja/en-only experiment would require a narrowly scoped build-rule change or a verified post-copy filtering hook, followed by a full rebuild and UI-language validation. Do not assume changing `TW_EXTRA_LANGUAGES` alone will remove the 18 common locale files.
+
+This narrows the possible size optimization to a source-controlled resource filtering experiment; no build-rule change has been made.
