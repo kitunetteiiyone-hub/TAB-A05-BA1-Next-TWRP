@@ -196,5 +196,44 @@ class InitServiceValidationTests(unittest.TestCase):
         self.assertIn("missing service start command: start keymaster-3-0", errors)
 
 
+    def test_comments_do_not_satisfy_required_start(self):
+        lines = [
+            line for line in self.valid_lines
+            if line.strip() != "start keymaster-3-0"
+        ]
+        lines.append("# start keymaster-3-0")
+        errors = validate_service_config(lines, self.specs, self.starts)
+        self.assertIn("missing service start command: start keymaster-3-0", errors)
+
+    def test_start_command_must_match_exact_line(self):
+        lines = list(self.valid_lines)
+        lines = [
+            "    start keymaster-3-0-extra" if line.strip() == "start keymaster-3-0" else line
+            for line in lines
+        ]
+        errors = validate_service_config(lines, self.specs, self.starts)
+        self.assertIn("missing service start command: start keymaster-3-0", errors)
+
+    def test_start_command_allows_trailing_comment(self):
+        lines = [
+            "    start keymaster-3-0 # start keymaster after crypto is ready"
+            if line.strip() == "start keymaster-3-0" else line
+            for line in self.valid_lines
+        ]
+        self.assertEqual(validate_service_config(lines, self.specs, self.starts), [])
+
+    def test_service_stanza_preserves_comments_and_blank_lines(self):
+        lines = [
+            "service keymaster-3-0 /sbin/keymaster",
+            "    # keep this comment",
+            "",
+            "    seclabel u:r:recovery:s0",
+            "on boot",
+        ]
+        stanza = extract_service_stanza(lines, "keymaster-3-0", "/sbin/keymaster")
+        self.assertIn("# keep this comment", stanza)
+        self.assertIn("\\n\\n", stanza)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
