@@ -96,6 +96,8 @@ TARGET_NO_FACTORYIMAGE:=true
 # Kernel
 BOARD_BOOTIMG_HEADER_VERSION := 1
 BOARD_KERNEL_BASE := 0x40078000
+# Export the MT8168 hardware identity before init starts ueventd and imports device rc files.
+BOARD_KERNEL_CMDLINE += "androidboot.hardware=mt8168"
 BOARD_KERNEL_CMDLINE += "bootopt=64S3,32N2,64N2"
 BOARD_KERNEL_CMDLINE += "androidboot.selinux=permissive"
 BOARD_KERNEL_CMDLINE += "androidboot.vbmeta.avb_version=1.1"
