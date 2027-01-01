@@ -377,6 +377,45 @@ def dynamic_info(path):
     return needed, soname.group(1) if soname else None
 
 
+def resolve_ramdisk_regular_file(root, relative_path, max_symlinks=40):
+    """Resolve a ramdisk path while interpreting absolute links inside the ramdisk."""
+    relative = PurePosixPath(relative_path)
+    if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+        return None
+    root = root.resolve()
+    pending = list(relative.parts)
+    resolved_parts = []
+    followed = 0
+    while pending:
+        part = pending.pop(0)
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not resolved_parts:
+                return None
+            resolved_parts.pop()
+            continue
+        resolved_parts.append(part)
+        candidate = root.joinpath(*resolved_parts)
+        if candidate.is_symlink():
+            followed += 1
+            if followed > max_symlinks:
+                return None
+            target = candidate.readlink()
+            if target.is_absolute():
+                resolved_parts = []
+            else:
+                resolved_parts.pop()
+            pending = list(target.parts) + pending
+            continue
+        if pending and candidate.exists() and not candidate.is_dir():
+            return None
+    result = root.joinpath(*resolved_parts)
+    if not result.is_relative_to(root) or result.is_symlink() or not result.is_file():
+        return None
+    return result
+
+
 def resolve_elf_dependency_graph(entries, root, start_elfs, search_dirs, info_reader=dynamic_info):
     """Resolve reachable ELF dependencies using the configured directory order."""
     sonames = {}
@@ -397,8 +436,8 @@ def resolve_elf_dependency_graph(entries, root, start_elfs, search_dirs, info_re
         if rel in visited:
             continue
         visited.add(rel)
-        elf_path = root / rel
-        if elf_path.is_symlink() or not elf_path.is_file():
+        elf_path = resolve_ramdisk_regular_file(root, rel)
+        if elf_path is None:
             unreadable.append(rel)
             continue
         info = info_reader(elf_path)
@@ -410,7 +449,7 @@ def resolve_elf_dependency_graph(entries, root, start_elfs, search_dirs, info_re
             candidates = []
             for directory in search_dirs:
                 candidate = f"{directory}/{dep}"
-                if candidate in entries and (root / candidate).exists():
+                if candidate in entries and resolve_ramdisk_regular_file(root, candidate):
                     candidates.append(candidate)
             if not candidates and dep in sonames:
                 candidates = sonames[dep]
