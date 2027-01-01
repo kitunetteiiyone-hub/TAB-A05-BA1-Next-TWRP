@@ -818,3 +818,16 @@ A second read-only ADB collection inspected the stock IDC files and framebuffer 
 - Recovery display, touchscreen and pen operation: still untested.
 
 Do not infer the exact panel variant from the `mtkfb` symlink or the generic IDC contents. Preserve both panel candidates until stronger, build-matched evidence identifies the selected module.
+
+
+## Recovery display/input configuration correction — 2027-01-01
+
+A comparison of the live Android properties, the current build configuration, and the public TAB-A05-BA1 device-tree baseline found three configuration discrepancies.
+
+- Stock Android reports `ro.sf.lcd_density=240`; the prior recovery BoardConfig used `TARGET_SCREEN_DENSITY := 213`. The maintained branch now uses 240.
+- SurfaceFlinger identifies the GPU as `Mali-G52 MC1`; the prior BoardConfig said `Mali-G52 MP1`. The maintained branch now uses the runtime-observed MC1 label.
+- The prior BoardConfig used `RECOVERY_TOUCHSCREEN_SWAP_Y` and `RECOVERY_TOUCHSCREEN_FLIP_XY`. These do not match the commonly documented TWRP touch-transform variables. The maintained branch now uses `RECOVERY_TOUCHSCREEN_SWAP_XY` and `RECOVERY_TOUCHSCREEN_FLIP_Y`, matching the public TAB-A05-BA1 device-tree baseline.
+
+The change is committed as `635c7ce433678c7917b26191b835c7604564a9ad`. GitHub Actions run #48 was queued for this commit when recorded.
+
+These are configuration corrections supported by the stock runtime output and the public device-tree baseline. The build result is still pending, and none of these changes has been runtime-validated inside TWRP. In particular, the selected transform has not yet been tested with recovery input events; do not report touch operation as confirmed.
