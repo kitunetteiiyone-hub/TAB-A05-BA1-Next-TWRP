@@ -162,6 +162,23 @@ def extract_service_stanza(lines, service_name, executable):
     return "\n".join(lines[start:end])
 
 
+
+def validate_service_config(lines, service_specs, required_starts):
+    """Return human-readable init service configuration errors."""
+    errors = []
+    for service_name, executable in service_specs.items():
+        stanza = extract_service_stanza(lines, service_name, executable)
+        if stanza is None:
+            errors.append(f"missing service declaration: {service_name}")
+        elif "seclabel u:r:recovery:s0" not in stanza:
+            errors.append(f"unexpected service label for {service_name}")
+    joined = "\\n".join(lines)
+    for command in required_starts:
+        if command not in joined:
+            errors.append(f"missing service start command: {command}")
+    return errors
+
+
 def dynamic_info(path):
     proc = subprocess.run(
         ["readelf", "-d", str(path)],
@@ -409,16 +426,13 @@ def main():
             "keymaster-3-0": "/sbin/android.hardware.keymaster@3.0-service",
             "gatekeeper-1-0": "/sbin/android.hardware.gatekeeper@1.0-service",
         }
-        init_lines = init_rc.splitlines()
-        for service_name, executable in service_specs.items():
-            stanza = extract_service_stanza(init_lines, service_name, executable)
-            if stanza is None:
-                raise SystemExit(f"FAIL: missing service declaration: {service_name}")
-            if "seclabel u:r:recovery:s0" not in stanza:
-                raise SystemExit(f"FAIL: unexpected service label for {service_name}")
-        for service in ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"):
-            if service not in init_rc:
-                raise SystemExit(f"FAIL: missing service start command: {service}")
+        init_errors = validate_service_config(
+            init_rc.splitlines(),
+            service_specs,
+            ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"),
+        )
+        if init_errors:
+            raise SystemExit("FAIL: " + "; ".join(init_errors))
 
         recovery_service = (root / "init.recovery.service.rc").read_text(errors="replace")
         if "service recovery /sbin/recovery" not in recovery_service:
