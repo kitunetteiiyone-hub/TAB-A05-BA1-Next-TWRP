@@ -11,18 +11,29 @@ from pathlib import Path
 
 PARTITION_LIMIT = 16 * 1024 * 1024
 PAGE_SIZE_EXPECTED = 2048
-REQUIRED = [
+CORE_ELFS = [
     "sbin/android.hardware.keymaster@3.0-service",
     "sbin/android.hardware.keymaster@3.0-impl.so",
     "sbin/libkeymaster3device.so",
     "sbin/libpuresoftkeymasterdevice.so",
     "sbin/android.hardware.gatekeeper@1.0-service",
     "sbin/android.hardware.gatekeeper@1.0-impl.so",
+    "sbin/hwservicemanager",
+    "sbin/servicemanager",
+    "sbin/ueventd",
+    "sbin/adbd",
+    "sbin/recovery",
+]
+REQUIRED = CORE_ELFS + [
     "sbin/ld.config.txt",
     "sbin/linker64",
+    "sbin/permissive.sh",
+    "init.recovery.service.rc",
+    "ueventd.mt8168.rc",
+    "prop.default",
 ]
 SEARCH_DIRS = ["sbin", "system/lib64", "vendor/lib64", "odm/lib64"]
-START_ELFS = REQUIRED[:6]
+START_ELFS = CORE_ELFS
 
 
 def align(value, boundary):
@@ -124,6 +135,18 @@ def main():
         for service in ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"):
             if service not in init_rc:
                 raise SystemExit(f"FAIL: missing service start command: {service}")
+
+        recovery_service = (root / "init.recovery.service.rc").read_text(errors="replace")
+        if "service recovery /sbin/recovery" not in recovery_service:
+            raise SystemExit("FAIL: generated recovery service does not point to /sbin/recovery")
+
+        prop_default = (root / "prop.default").read_text(errors="replace")
+        if not re.search(r"^ro.boot.hardware=mt8168$", prop_default, re.MULTILINE):
+            raise SystemExit("FAIL: ro.boot.hardware=mt8168 missing from recovery properties")
+
+        ueventd_mtk = (root / "ueventd.mt8168.rc").read_text(errors="replace")
+        if not re.search(r"^/dev/trustzone\\s+0660\\s+system\\s+drmrpc$", ueventd_mtk, re.MULTILINE):
+            raise SystemExit("FAIL: MT8168 TrustZone ueventd permission rule missing")
 
         config = (root / "sbin/ld.config.txt").read_text(errors="replace")
         if "namespace.default.search.paths  = /sbin" not in config:
