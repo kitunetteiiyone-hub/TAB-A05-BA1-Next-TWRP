@@ -2,7 +2,7 @@
 
 Collection source: user-provided output from `scripts/collect_stock_android_inventory.sh`.
 Collection time: 2027-01-01 23:43:03 JST.
-This is a point-in-time snapshot of the tablet in its current stock booted Android environment.
+This is a point-in-time snapshot of the tablet in its current stock booted Android environment. HOME-resolution follow-up observations are recorded separately with their own date below.
 
 ## Identity
 
@@ -40,12 +40,32 @@ No package matching the collector's Google / GMS / Play Store filters was return
 
 ## HOME resolution
 
-The HOME resolution command returned:
+The original inventory command returned:
 `android/com.android.internal.app.ResolverActivity`, with `isDefault=false`.
 
-The stock `com.android.launcher3` package is installed. The installed CPad Customize Tool package name matches the namespace documented by its public project. Its project manifest includes an activity with MAIN, LAUNCHER, and HOME intent categories, which is a plausible second HOME candidate. The exact set of HOME handlers on the installed app version has not yet been independently queried. Most likely, Android has no selected preferred HOME app and is routing HOME selection through ResolverActivity.
+Do not assume that the ResolverActivity line means Launcher3 is missing or broken. Subsequent read-only HOME checks were performed on 2027-01-02 and are recorded below.
 
-Do not assume that the ResolverActivity line means Launcher3 is missing or broken.
+### Follow-up read-only HOME checks (2027-01-02)
+
+The user ran `adb shell pm resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`; before the later Quickstep selection, it returned `android/com.android.internal.app.ResolverActivity` with `isDefault=false`.
+
+The following packages were returned by `pm list packages -e`:
+- `com.android.launcher3`
+- `com.saradabar.cpadcustomizetool`
+- `jp.co.benesse.touch.setuplogin`
+
+None of those three were returned by the matching `pm list packages -d` query, so none was observed as disabled by that check.
+
+Installed package resolver data from `dumpsys package` showed:
+- `com.android.launcher3/.Launcher`: MAIN with HOME and DEFAULT categories (also MONKEY and LAUNCHER_APP).
+- `com.saradabar.cpadcustomizetool/.view.activity.CheckActivity`: MAIN with APPLICATION_PREFERENCES action and LAUNCHER, DEFAULT, and HOME categories.
+- `jp.co.benesse.touch.setuplogin/.MainActivity`: HOME and DEFAULT categories appeared in the package dump's preferred-activity section, with `mAlways=false`.
+
+The visible HOME chooser labels reported by the user were Quickstep, Setup Login, and カスタマイズツール. The exact mapping of the visible Quickstep label to a package has not been independently matched, although Launcher3 is a strong candidate.
+
+After the user selected Quickstep, the tablet displayed Benesse's 「スタート」 screen. The user then reported that pressing HOME returned to 「スタート」 rather than reopening the three-item chooser. This is a UI observation only; a fresh `pm resolve-activity` result after that selection is still required to establish whether Android saved a preferred HOME handler.
+
+The CPad Customize Tool displayed options for System UI normal/study mode and navigation-bar visibility. Selecting the tool from the HOME chooser opened its settings screen, not a generic launcher desktop.
 
 ## Web and files
 
@@ -73,13 +93,13 @@ These are recorded values only. Do not change settings merely because a value is
 1. Hardware resources are not immediately constrained by this snapshot: about 3.0 GB MemAvailable and about 11 GB free on `/data`.
 2. Google Play Store / GMS were not detected by the collector. Do not plan around Play Store availability.
 3. The existing AOSP Launcher3, browser, WebView, and DocumentsUI packages are present.
-4. HOME has no preferred default in the current snapshot. Clarify HOME candidates and select a normal launcher through Android's UI if/when needed.
+4. The original HOME snapshot had no selected default handler. Launcher3, CPad Customize Tool, and Benesse Setup Login have HOME-related registrations, but the final preferred handler after the user's Quickstep selection still needs a fresh read-only resolver query.
 5. Security patch level is old (2021-11-05). Treat this as an offline/low-risk-use tablet unless supported updates or a modern browser/WebView are verified. Avoid entering sensitive account credentials until browser/WebView support and security are assessed.
 6. The CPad Customize Tool has broad settings/system-UI functions according to its public project documentation. For the reuse phase, inspect existing UI options without enabling device-owner, uninstall-blocking, persistent-ADB, or other privileged-management functions.
 
 ## Evidence labels
 
-- Runtime-observed: the values and packages above, as returned by the user's device on 2027-01-01.
-- Source-derived: CPad Customize Tool's public documentation describes system UI/navigation and system settings customization, its built-in WebView browser, and learning/normal mode. Its manifest marks its CheckActivity as a HOME-capable activity.
-- Inferred: HOME ResolverActivity likely indicates no preferred HOME handler, with Launcher3 and CPad Customize Tool being plausible candidates.
-- Unverified: installed CPad Customize Tool version; actual HOME candidate list; WebView version/provider health; whether browser and installer can access the modern web; Play Store/GMS absence beyond the filter patterns.
+- Runtime-observed: the Jan 1 inventory values and package names; the Jan 2 package resolver outputs; the user's visible HOME chooser labels and observed screen navigation.
+- Source-derived: CPad Customize Tool's public documentation describes system UI/navigation and system settings customization, its built-in WebView browser, and learning/normal mode. Its CheckActivity is registered as a HOME-capable activity in the installed package dump.
+- Inferred: Quickstep may map to Launcher3, but the exact label-to-package mapping has not been proved.
+- Unverified: fresh HOME resolver result after Quickstep selection; installed CPad Customize Tool version; WebView version/provider health; whether browser and installer can access the modern web; Play Store/GMS absence beyond the filter patterns.
