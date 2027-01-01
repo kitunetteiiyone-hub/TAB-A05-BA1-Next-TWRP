@@ -608,3 +608,14 @@
 - This is a source/ramdisk control-flow check only. It does not prove that the physical USB controller, cable, host driver or live ADB transport works on the tablet.
 
 - 2027-01-01: ADB startup path traced through MT8168 configfs setup and the recovery USB property triggers.
+
+
+## Static audit — VINTF manifest handoff to hwservicemanager (run #16 artifact, 2027-01-01)
+
+- Confirmed the ramdisk contains `/vendor/manifest.xml`.
+- The MT8168 init action creates the symlink `/system_root/system/manifest.xml -> /vendor/manifest.xml` using the init `symlink target linkpath` command form. The target file exists in the same ramdisk.
+- The vendor manifest advertises Android Keymaster HIDL 3.0 (`IKeymasterDevice/default`) and Gatekeeper HIDL 1.0 (`IGatekeeper/default`), matching the two device-specific service declarations.
+- This provides a coherent manifest path for hwservicemanager to read the device's HIDL declarations. It does not prove successful service registration or that all other inherited vendor manifest entries have implementations in recovery.
+- The additional MediaTek `keymanage` and `keymaster_attestation` manifest entries remain unimplemented/unverified in the recovery tree and are not assumed necessary for ordinary FDE password processing.
+
+- 2027-01-01: Confirmed the vendor VINTF manifest file and its init-created handoff symlink are present and target the expected Keymaster/Gatekeeper HIDL interfaces.
