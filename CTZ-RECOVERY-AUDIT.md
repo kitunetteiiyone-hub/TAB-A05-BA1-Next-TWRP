@@ -943,3 +943,20 @@ A read-only ADB command enumerated the visible block and sysfs paths.
 ### Next read-only inspection
 
 Inspect the direct sysfs target directories for dm-0/dm-1/dm-2, including their `dev`, `uevent`, `dm/name`, `dm/uuid`, and `slaves` entries; inspect the corresponding `/sys/dev/block/253:x` targets and block-node metadata. If device-mapper slave data remains unavailable, retain dm-0 as an unconfirmed root candidate rather than infer a physical backing partition. Continue to preserve the locked/green boot state and do not remount or write any filesystem.
+
+
+## Device-mapper sysfs access restriction checkpoint (2027-01-02)
+
+A second read-only inspection attempted to inspect the concrete sysfs directories for `dm-0`, `dm-1`, and `dm-2`.
+
+- `/sys/dev/block/253:0`, `253:1`, and `253:2` resolve to `/sys/devices/virtual/block/dm-0`, `dm-1`, and `dm-2`, respectively.
+- Direct `ls -la` of each `/sys/devices/virtual/block/dm-N` returned `Permission denied` for the ADB shell. As a result, the attempted `dev`, `uevent`, `dm/name`, `dm/uuid`, and `slaves` reads were not available. This is an observed access-control boundary, not evidence that those sysfs entries are absent.
+- `/dev/block/by-name/system` resolves to `/dev/block/mmcblk0p28`.
+- The root filesystem still appears in `/proc/mounts` and `df` with source label `/dev/root`, while no `/dev/root` device node exists in the inspected namespace. The root mount's major/minor has not yet been collected from `/proc/self/mountinfo` or `stat`.
+- dm-0 remains a plausible root-mapping candidate because dm-1 and dm-2 are already accounted for by `/vendor` and `/data`, but this is not proven. No backing-device relationship between dm-0 and `mmcblk0p28` is claimed.
+
+### Next read-only fallback
+
+Use `/proc/self/mountinfo` to obtain the major:minor pair for the root mount and compare it with 253:0, then use `stat` on `/`, `/system`, `/system/product`, `/vendor`, and `/data` as an independent cross-check. This may establish which visible device-mapper node backs the root mount even though sysfs internals are restricted. If it does, the lower-level dm slave mapping remains unresolved unless another permitted read-only source exposes it.
+
+No privilege escalation, permission bypass, remount, or block-device operation was attempted.
