@@ -110,6 +110,41 @@ class NewcExtractorTests(unittest.TestCase):
             self.assertFalse((Path(temp) / "outside" / "file").exists())
 
 
+    def test_truncated_header_rejected(self):
+        with self.assertRaisesRegex(ValueError, "truncated CPIO header"):
+            unpack_newc(b"070701", Path(tempfile.mkdtemp()))
+
+    def test_invalid_hex_field_rejected(self):
+        data = bytearray(archive(record("file")))
+        data[6] = ord("g")
+        self.assert_rejected(bytes(data), "invalid CPIO hex field")
+
+    def test_zero_name_length_rejected(self):
+        data = bytearray(archive(record("file")))
+        data[94:102] = b"00000000"
+        self.assert_rejected(bytes(data), "invalid CPIO name length")
+
+    def test_trailer_payload_rejected(self):
+        self.assert_rejected(record("TRAILER!!!", b"junk", mode=0), "non-empty payload")
+
+    def test_nonzero_data_after_trailer_rejected(self):
+        self.assert_rejected(archive(record("file")) + b"\\x01", "non-zero data follows")
+
+    def test_unsupported_file_type_rejected(self):
+        self.assert_rejected(
+            archive(record("unsupported", mode=0o030644)),
+            "unsupported CPIO file type",
+        )
+
+    def test_symlink_is_materialized_as_symlink(self):
+        entries, root = self.extract(
+            archive(record("target", b"contents"), record("link", b"target", mode=0o120777))
+        )
+        self.assertIn("link", entries)
+        self.assertTrue((root / "link").is_symlink())
+        self.assertEqual((root / "link").read_text(), "contents")
+
+
 class InitServiceStanzaTests(unittest.TestCase):
     def test_multiline_stanza_preserves_real_newlines(self):
         lines = [
