@@ -1,210 +1,158 @@
-name: Recovery Build
+name: CTZ TWRP Recovery Build
+# Validation build for expanded core-service and TrustZone static audit checks.
 
 on:
-  push:
-    branches:
-      - yoko
-    # Keep workflow-only maintenance commits from starting this legacy build.
-    paths-ignore:
-      - '.github/workflows/build.yml'
-      - '.github/workflows/ctz-scheduled-build.yml'
+  workflow_dispatch:
 
-env:
-  MANIFEST_URL: 'https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omni'
-  MANIFEST_BRANCH: 'twrp-9.0'
-  DEVICE_TREE_URL: 'https://github.com/coara-chocomaru/TAB-A05-BA1-Next-TWRP'
-  DEVICE_TREE_BRANCH: 'yoko'
-  DEVICE_PATH: 'device/sts/a05ba'
-  DEVICE_NAME: 'a05ba'
-  MAKEFILE_NAME: 'omni_a05ba'
-  BUILD_TARGET: 'recovery'
+permissions:
+  contents: read
+
+concurrency:
+  group: ctz-twrp-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    if: github.event.repository.owner.id == github.event.sender.id
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write
+    timeout-minutes: 360
+
+    env:
+      MANIFEST_URL: https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omni
+      MANIFEST_BRANCH: twrp-9.0
+      DEVICE_PATH: device/sts/a05ba
+      MAKEFILE_NAME: omni_a05ba
+      PRODUCT_DEVICE: a05ba
+      RECOVERY_PARTITION_SIZE: 16777216
 
     steps:
-      - name: Display Run Parameters
-        run: |
-          echo "::group::User Environment Variables"
-          echo "Manifest URL: ${{ env.MANIFEST_URL }}"
-          echo "Manifest Branch: ${{ env.MANIFEST_BRANCH }}"
-          echo "Device Tree URL: ${{ env.DEVICE_TREE_URL }}"
-          echo "Device Tree Branch: ${{ env.DEVICE_TREE_BRANCH }}"
-          echo "Device Path: ${{ env.DEVICE_PATH }}"
-          echo "Device Name: ${{ env.DEVICE_NAME }}"
-          echo "Makefile Name: ${{ env.MAKEFILE_NAME }}"
-          echo "Build Target: ${{ env.BUILD_TARGET }}.img"
-          echo "::endgroup::"
+      - name: Check out CTZ device tree
+        uses: actions/checkout@v7
+        with:
+          path: workspace/device/sts/a05ba
 
-      - name: Check Out
-        uses: actions/checkout@v3
-
-      - name: Cleanup
+      # This cleanup is retained from the original workflow because Android
+      # source sync/build needs substantially more disk space than a normal job.
+      - name: Free runner disk space
         uses: rokibhasansagar/slimhub_actions@main
 
-      - name: Prepare the environment
+      - name: Install build dependencies
         run: |
-          sudo apt update
-          sudo apt -y upgrade
-          sudo apt -y install \
+          sudo apt-get update
+          sudo apt-get install -y \
             gperf gcc-multilib gcc-10-multilib g++-multilib g++-10-multilib \
             libc6-dev lib32ncurses5-dev x11proto-core-dev libx11-dev tree \
             lib32z-dev libgl1-mesa-dev libxml2-utils xsltproc bc ccache \
             lib32readline-dev lib32z1-dev liblz4-tool libncurses5-dev \
             libsdl1.2-dev libwxgtk3.0-gtk3-dev libxml2 lzop pngcrush \
             schedtool squashfs-tools imagemagick libbz2-dev lzma ncftp \
-            qemu-user-static libstdc++-10-dev libncurses5 python3 libtinfo5
+            qemu-user-static libstdc++-10-dev libncurses5 python3 libtinfo5 \
+            python2 binutils
+          sudo update-alternatives --install /usr/bin/python python /usr/bin/python2 1
+          python --version
 
-      - name: Install OpenJDK
-        uses: actions/setup-java@v3
+      - name: Install OpenJDK 8
+        uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: '8'
 
-      - name: Setup SSH Keys
-        if: startsWith(env.MANIFEST_URL, 'git@github.com')
-        uses: webfactory/ssh-agent@v0.5.4
-        with:
-          ssh-private-key: |
-            ${{ secrets.SSH_PRIVATE_KEY }}
-
-      - name: Install repo
+      - name: Install repo tool
         run: |
-          mkdir -p ~/bin
-          curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
-          chmod a+x ~/bin/repo
-          sudo ln -sf ~/bin/repo /usr/bin/repo
+          mkdir -p "$HOME/bin"
+          curl -fL --retry 3 https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod 0755 "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Initialize repo
-        id: pwd
-        run: |
-          mkdir workspace
-          cd workspace
-          echo "workspace-folder=$(pwd)" >> "$GITHUB_OUTPUT"
-          git config --global user.name "azwhikaru"
-          git config --global user.email "azwhikaru+37921907@github.com"
-          repo init --depth=1 \
-            -u ${{ env.MANIFEST_URL }} \
-            -b ${{ env.MANIFEST_BRANCH }}
-
-      - name: Repo Sync
+      - name: Initialize Android 9 TWRP source
         working-directory: workspace
         run: |
-          repo sync -j$(nproc --all) --force-sync
+          set -eu
+          git config --global user.name "CTZ TWRP Builder"
+          git config --global user.email "ctz-twrp-builder@users.noreply.github.com"
+          repo init --depth=1 -u "$MANIFEST_URL" -b "$MANIFEST_BRANCH"
+          test -f "$DEVICE_PATH/local_manifests/ctz-twrp.xml"
+          mkdir -p .repo/local_manifests
+          install -m 0644 "$DEVICE_PATH/local_manifests/ctz-twrp.xml" .repo/local_manifests/ctz-twrp.xml
+          echo "Local CTZ manifest installed"
 
-      - name: Move files to workspace
-        run: |
-          mkdir -p workspace/${{ env.DEVICE_PATH }}
-          ls | grep -v workspace | xargs -I{} mv {} workspace/${{ env.DEVICE_PATH }}
-
-      - name: Patch TWRP source for custom command support
+      - name: Sync Android source
         working-directory: workspace
         run: |
-          cd bootable/recovery
-          cp twrp.cpp twrp.cpp.bak
-          cp partition.cpp partition.cpp.bak
-          cp openrecoveryscript.cpp openrecoveryscript.cpp.bak
+          repo sync -c --force-sync -j"$(nproc --all)"
+          repo manifest -r > "$GITHUB_WORKSPACE/ctz-build-manifest.xml"
 
-          sed -i '1a #include <string>\n#include <cstdlib>\n#include <cerrno>' twrp.cpp
-          sed -i '1a #include <string>\n#include <cstdlib>\n#include <cerrno>' partition.cpp
-          sed -i '1a #include <string>\n#include <cerrno>' openrecoveryscript.cpp
+      - name: Validate source and device tree
+        working-directory: workspace
+        run: |
+          set -eu
+          test -f build/envsetup.sh
+          test -f bootable/recovery/twrp.cpp
+          test -f bootable/recovery/partition.cpp
+          test -f device/sts/a05ba/AndroidProducts.mk
+          test -f device/sts/a05ba/BoardConfig.mk
+          test -f device/sts/a05ba/device.mk
+          test -f device/sts/a05ba/omni_a05ba.mk
+          test -f device/sts/a05ba/system.prop
+          test -f device/sts/a05ba/recovery/root/etc/twrp.fstab
+          test -s device/sts/a05ba/prebuilt/kernel
+          test -s device/sts/a05ba/prebuilt/dtbo.img
+          git -C bootable/recovery remote -v | grep -F 'github.com/TeamWin/android_bootable_recovery'
+          echo "===== TeamWin recovery revision ====="
+          git -C bootable/recovery rev-parse HEAD
+          echo "===== Device tree revision ====="
+          git -C device/sts/a05ba rev-parse HEAD
 
-          sed -i '/if (strncmp(argv\[arg\], "--w", 3) == 0) {/a \
-              if (strncmp(argv[arg], "--wipe_data", 11) == 0) { \
-                  int reason_arg = arg + 1; \
-                  if (reason_arg < argc && strncmp(argv[reason_arg], "--reason=", 9) == 0) { \
-                      std::string reason_str = std::string(argv[reason_arg] + 9); \
-                      gui_print("Detected reason: %s. Forcing format before wipe.\\n", reason_str.c_str()); \
-                      if (reason_str == "fs_mgr_mount_all") { \
-                          OpenRecoveryScript::Insert_ORS_Command("format data\\n"); \
-                      } \
-                  } \
-                  OpenRecoveryScript::Insert_ORS_Command("format data\\n"); \
-                  OpenRecoveryScript::Insert_ORS_Command("wipe data\\n"); \
-                  arg = reason_arg; \
-              }' twrp.cpp
-
-          sed -i '/printf("\\n");/a \
-              PartitionManager.Mount_By_Path("/data", true); \
-              TWPartition* data = PartitionManager.Find_Partition_By_Path("/data"); \
-              if (data && !data->Is_Mounted()) { \
-                  gui_print("Boot-time /data mount failed (Invalid argument). Forcing format...\\n"); \
-                  PartitionManager.Format_Data(); \
-                  PartitionManager.Wipe_By_Path("/data"); \
-                  PartitionManager.Mount_By_Path("/data", true); \
-              }' twrp.cpp
-
-          sed -i '/if (mount(Actual_Block_Device.c_str(), Mount_Point.c_str(), mount_fs.c_str(), flags, NULL) != 0) {/a \
-              if (Mount_Point == "/data") { \
-                  gui_print("Data mount failed (errno=%d). Forcing format before cache wipe.\\n", errno); \
-                  if (errno == 22 && TWFunc::Path_Exists("/data/misc/vold/user_keys")) { \
-                      gui_print("Trying FBE decrypt...\\n"); \
-                      DataManager::Decrypt_Data(); \
-                  } \
-                  Format(); \
-                  PartitionManager.Wipe_By_Path("/data"); \
-                  gui_print("Format and wipe completed for /data.\\n"); \
-                  if (mount(Actual_Block_Device.c_str(), Mount_Point.c_str(), mount_fs.c_str(), flags, NULL) == 0) { \
-                      return true; \
-                  } \
-              }' partition.cpp
-
-          sed -i '/if (strcmp(value, "data") == 0) {/a \
-              gui_msg("force_format_data=Forcing format data before wipe to avoid loop."); \
-              if (!PartitionManager.Format_By_Path("/data")) { \
-                  gui_err("format_data_failed=Failed to format data."); \
-                  ret_val = 1; \
-              } else { \
-                  if (PartitionManager.Wipe_By_Path("/data")) { \
-                      gui_msg("wipe_data_success=Wipe data success after format."); \
-                  } else { \
-                      gui_err("wipe_data_failed=Wipe data failed."); \
-                      ret_val = 1; \
-                  } \
-              }' openrecoveryscript.cpp
-
-      - name: Set Swap Space
+      - name: Set swap space
         uses: pierotofy/set-swap-space@master
         with:
           swap-size-gb: 12
 
-      - name: Switch to Python 2
+      - name: Build recovery image
+        working-directory: workspace
+        shell: bash
         run: |
-          sudo apt -y install python2
-          sudo update-alternatives --install /usr/bin/python python /usr/bin/python2 1
-          python --version
-          
-      - name: Remove unused language files
-        run: |
-             cd workspace
-             find bootable/recovery/gui/theme/common/languages/ \
-             -name "*.xml" ! -name "ja.xml" ! -name "en.xml" -delete
-
-      - name: Building recovery
-        working-directory: ${{ steps.pwd.outputs.workspace-folder }}
-        run: |
+          set -o pipefail
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
-          lunch ${{ env.MAKEFILE_NAME }}-eng
-          make clean
-          make ${{ env.BUILD_TARGET }}image -j$(nproc --all)
+          lunch "${MAKEFILE_NAME}-eng"
+          mka recoveryimage 2>&1 | tee "$GITHUB_WORKSPACE/recovery-build.log"
 
-      - name: Upload to Release
-        uses: softprops/action-gh-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate recovery image
+        working-directory: workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="out/target/product/${PRODUCT_DEVICE}/recovery.img"
+          test -s "$IMAGE"
+          SIZE="$(stat -c '%s' "$IMAGE")"
+          echo "recovery.img size: ${SIZE} bytes"
+          if (( SIZE > RECOVERY_PARTITION_SIZE )); then
+            echo "ERROR: recovery.img exceeds the 16 MiB recovery partition." >&2
+            exit 1
+          fi
+          sha256sum "$IMAGE" | tee "$GITHUB_WORKSPACE/recovery.sha256"
+          {
+            echo "Device: TAB-A05-BA1 (CTZ)"
+            echo "Product: ${PRODUCT_DEVICE}"
+            echo "Manifest: ${MANIFEST_BRANCH}"
+            echo "Recovery source: $(git -C bootable/recovery rev-parse HEAD)"
+            echo "Recovery image size: ${SIZE} bytes"
+          } > "$GITHUB_WORKSPACE/ctz-build-info.txt"
+
+      - name: Audit recovery ramdisk and crypto dependencies
+        working-directory: workspace
+        run: |
+          python3 device/sts/a05ba/scripts/audit_recovery_image.py "out/target/product/${PRODUCT_DEVICE}/recovery.img"
+
+      - name: Upload recovery image and build records
+        uses: actions/upload-artifact@v7
         with:
-          files: |
-            workspace/out/target/product/${{ env.DEVICE_NAME }}/${{ env.BUILD_TARGET }}.img
-            workspace/out/target/product/${{ env.DEVICE_NAME }}/*.zip
-            workspace/out/target/product/${{ env.DEVICE_NAME }}/*vendor*.img
-          name: ${{ env.DEVICE_NAME }}-${{ github.run_id }}
-          tag_name: ${{ github.run_id }}
-          body: |
-            Manifest: ${{ env.MANIFEST_BRANCH }}
-            Device: ${{ env.DEVICE_NAME }}
-            Target: ${{ env.BUILD_TARGET }}.img
+          name: CTZ-TWRP-recovery-${{ github.sha }}
+          path: |
+            workspace/out/target/product/a05ba/recovery.img
+            ctz-build-info.txt
+            ctz-build-manifest.xml
+            recovery.sha256
+            recovery-build.log
+          if-no-files-found: error
+          retention-days: 14
