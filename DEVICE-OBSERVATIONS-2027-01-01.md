@@ -116,3 +116,8 @@ The public kernel source referenced by this repository's README was inspected at
 This is stronger software-configuration evidence in favor of the AUO LCM path than the mere presence of both compatible strings in the recovery DTBO. The kernel defconfig explicitly selects the AUO driver, while its LCM device-tree-support option is disabled. The KD panel node in the DTBO therefore cannot by itself be treated as proof that the kernel selects or uses a KD driver.
 
 Evidence classification: **source-configured AUO driver** (directly observed in the public kernel source); **physical AUO panel fitted** (not directly verified); **runtime driver binding and recovery display operation** (unverified). The public kernel source is a referenced source repository, not independently proven here to be byte-for-byte the exact source revision used to produce the prebuilt kernel. Keep the physical panel identity formally unresolved until matching stock runtime evidence or a physical module identifier is available.
+
+
+### Clarification on the other KD-named LCM source
+
+A broader path check also found `kd101n92_45ni_a003_dsi/kd101n92_45ni_a003_dsi.c` in the referenced kernel tree. It registers `mediatek,kd101n92_45ni_a003_dsi`, which is not the same compatible string as the recovery DTBO's `mediatek,kd_wuxga_incell_dsi`. The a05ba defconfig still selects only `auo_wuxga_incell_dsi` through `CONFIG_CUSTOM_KERNEL_LCM`. Do not conflate the separate KD101N92 driver with a KD WUXGA-incell driver or use its presence as proof of the fitted panel.
