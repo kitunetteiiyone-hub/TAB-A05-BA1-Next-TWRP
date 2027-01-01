@@ -7,6 +7,8 @@ on:
     paths:
       - "scripts/audit_recovery_image.py"
       - "scripts/test_audit_recovery_image.py"
+      - "scripts/collect_stock_android_inventory.sh"
+      - "scripts/test_stock_android_inventory.sh"
       - ".github/workflows/audit-cpio-tests.yml"
   workflow_dispatch:
 
@@ -27,9 +29,14 @@ jobs:
       - name: Run CPIO parser unit tests
         run: python -m unittest discover -s scripts -p "test_audit_recovery_image.py" -v
 
-
       - name: Compile audit modules
         run: python -m py_compile scripts/audit_recovery_image.py scripts/test_audit_recovery_image.py
+
+      - name: Check Stock Android inventory shell syntax
+        run: bash -n scripts/collect_stock_android_inventory.sh scripts/test_stock_android_inventory.sh
+
+      - name: Test Stock Android inventory is read-only
+        run: bash scripts/test_stock_android_inventory.sh
 
       - name: Download previously built CTZ recovery artifact
         uses: actions/download-artifact@v4
