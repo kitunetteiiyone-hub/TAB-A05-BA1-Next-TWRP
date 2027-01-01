@@ -393,10 +393,19 @@ def parse_fdt_properties(data):
         raise ValueError("invalid FDT magic")
     if total_size < 40 or total_size > len(data):
         raise ValueError(f"invalid FDT total size {total_size}")
+    if off_reserve < 40 or off_reserve >= total_size or off_reserve % 8:
+        raise ValueError("invalid FDT reserve-map offset")
+    if off_struct < 40 or off_struct % 4:
+        raise ValueError("invalid FDT structure offset")
+    if off_strings < 40 or off_strings % 4:
+        raise ValueError("invalid FDT strings offset")
     if off_struct + size_struct > total_size:
         raise ValueError("FDT structure block exceeds total size")
     if off_strings + size_strings > total_size:
         raise ValueError("FDT strings block exceeds total size")
+    if (off_struct < off_strings + size_strings
+            and off_strings < off_struct + size_struct):
+        raise ValueError("FDT structure and strings blocks overlap")
 
     structure = data[off_struct:off_struct + size_struct]
     strings = data[off_strings:off_strings + size_strings]
