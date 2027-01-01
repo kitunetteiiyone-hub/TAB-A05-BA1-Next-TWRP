@@ -165,6 +165,23 @@ def extract_service_stanza(lines, service_name, executable):
 
 
 
+
+def validate_vold_imports(vold_init, required_imports, entries):
+    """Require each vold-decrypt init import and its ramdisk target."""
+    directives = {
+        line.split("#", 1)[0].strip()
+        for line in vold_init.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    errors = []
+    for import_path in required_imports:
+        if f"import {import_path}" not in directives:
+            errors.append(f"vold-decrypt import missing: {import_path}")
+        elif import_path.lstrip("/") not in entries:
+            errors.append(f"vold-decrypt import target missing: {import_path}")
+    return errors
+
+
 def validate_usb_init_config(usb_init):
     """Require the configfs ADB trigger and an explicit adbd start command."""
     directives = {
@@ -492,13 +509,17 @@ def main():
             raise SystemExit("FAIL: " + "; ".join(twrp_factory_errors))
 
         vold_init = (root / "init.recovery.vold_decrypt.rc").read_text(errors="replace")
-        for fragment in (
-            "/init.recovery.vold_decrypt.keymaster-3-0.rc",
-            "/init.recovery.vold_decrypt.hwservicemanager.rc",
-            "/init.recovery.vold_decrypt.servicemanager.rc",
-        ):
-            if f"import {fragment}" not in vold_init or fragment.lstrip("/") not in entries:
-                raise SystemExit(f"FAIL: vold-decrypt import missing: {fragment}")
+        vold_import_errors = validate_vold_imports(
+            vold_init,
+            (
+                "/init.recovery.vold_decrypt.keymaster-3-0.rc",
+                "/init.recovery.vold_decrypt.hwservicemanager.rc",
+                "/init.recovery.vold_decrypt.servicemanager.rc",
+            ),
+            entries,
+        )
+        if vold_import_errors:
+            raise SystemExit("FAIL: " + "; ".join(vold_import_errors))
 
         usb_init = (root / "init.recovery.usb.rc").read_text(errors="replace")
         usb_errors = validate_usb_init_config(usb_init)
