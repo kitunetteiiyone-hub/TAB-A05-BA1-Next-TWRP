@@ -305,3 +305,34 @@
 - [ ] Validate relevant SELinux policy and runtime service registration; cannot be established from archive inspection alone.
 
 - 2027-01-01: Linker search paths are statically consistent with the current Keymaster library placement. The primary remaining source-level uncertainty is the property trigger that starts the device-specific Keymaster service. The generic vendor Keymaster service path is absent but appears to be an unused disabled system-vold fallback. No source or device changes were made.
+
+
+## Static audit — recursive Keymaster/Gatekeeper ELF closure (2027-01-01)
+
+### Result from the latest extracted artifact
+- Recursively traversed the ELF `DT_NEEDED` graph starting from:
+  - `/sbin/android.hardware.keymaster@3.0-service`
+  - `/sbin/android.hardware.keymaster@3.0-impl.so`
+  - `/sbin/libkeymaster3device.so`
+  - `/sbin/libpuresoftkeymasterdevice.so`
+  - `/sbin/android.hardware.gatekeeper@1.0-service`
+  - `/sbin/android.hardware.gatekeeper@1.0-impl.so`
+- 26 ELF objects were reached through the dependency graph, including the HIDL, hardware, Keymaster, Gatekeeper, crypto, C++ runtime and Bionic libraries.
+- Every dependency edge resolved to an available library in the configured recovery search directories, with one special case: `libc.so` and `libdl.so` list `ld-android.so`, and the included `/sbin/linker64` declares SONAME `ld-android.so`. This is the expected dynamic-linker identity, not a missing ordinary shared library.
+- `libkeymaster3device.so` exists in both `/sbin` and `/vendor/lib64`. Because `/sbin` is the first configured default search path, the recovery copy is the first candidate for unqualified lookup. The exact linker behavior still needs runtime confirmation.
+- No unresolved ordinary `DT_NEEDED` library was found in this recursive static pass.
+
+### What this proves — and what it does not
+- The previous audit only checked direct dependencies by basename. This pass extends the check recursively through the reachable Keymaster/Gatekeeper ELF graph and accounts for the Bionic linker SONAME.
+- Combined with the `LD_CONFIG_FILE` export and the configured `/sbin` + `/vendor/lib64` search paths, there is now good static evidence that the recovery image contains the expected shared-library closure.
+- It still does not prove that Android's linker accepts every object at runtime, that the chosen duplicate library is ABI-compatible, that HIDL services register, that the relevant SELinux transitions/permissions succeed, or that the hardware Keymaster can decrypt this tablet's FDE metadata.
+- The property trigger `vendor.sys.listeners.registered=true` remains the main unresolved activation question for the device-specific Keymaster/Gatekeeper services. A repository text search did not identify a setter in the device tree or the checked TeamWin recovery repositories; a runtime component may still set it.
+
+### Checklist update
+- [x] Recursively inspect Keymaster/Gatekeeper ELF dependencies in the actual CI artifact.
+- [x] Account for the `ld-android.so` SONAME provided by `/sbin/linker64`.
+- [x] Compare the closure with the exported linker configuration.
+- [ ] Trace the `vendor.sys.listeners.registered` property setter and service activation order.
+- [ ] Establish runtime linker, HIDL registration, SELinux and FDE decryption behavior through an independently verified safe boot route.
+
+- 2027-01-01: Recursive static ELF audit found no unresolved ordinary shared-library dependency across 26 reached ELF objects. Runtime loading and Keymaster activation remain unverified. No source, image, or tablet state was changed.
