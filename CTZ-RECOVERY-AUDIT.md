@@ -356,3 +356,37 @@
 - [ ] Only then make a narrow init trigger correction, rebuild, and validate image size and ramdisk contents. Runtime service registration remains unprovable without a safe boot path.
 
 - 2027-01-01: Found a likely Qualcomm-specific property trigger in the MTK recovery init. Classified as a high-priority suspected activation bug and left unchanged pending evidence of the correct MediaTek readiness condition.
+
+
+## Static audit — MTK Keymaster activation correction and CI guard (2027-01-01)
+
+### Evidence leading to the change
+- A binary/text scan of the latest previously successful recovery artifact found the literal `vendor.sys.listeners.registered` only in `init.recovery.mt8168.rc`; it did not appear in any other ramdisk file or binary string.
+- The stock-derived MT8168 init files inspected in this device tree do not declare qseecomd or set this property. The ramdisk's `vendor_property_contexts` is an empty placeholder.
+- Qualcomm AOSP init examples use this property as a qseecomd / TEE-listener readiness signal (for example, https://android.googlesource.com/device/google/crosshatch/+/master/init.hardware.rc). This does not establish the exact MediaTek property mechanism, but makes the copied Qualcomm-style trigger unsuitable without evidence that the MTK recovery can set it.
+- In the previous init file, Keymaster, Gatekeeper and servicemanager were disabled and their only explicit start trigger depended on that property. This was a plausible reason those services might never start in recovery.
+
+### Source correction
+- Replaced the Qualcomm-style trigger with a combined Android init condition:
+  `on property:init.svc.hwservicemanager=running && property:crypto.ready=1`
+- This waits for the already-declared hwservicemanager service to reach its running state and for the existing recovery `crypto.ready=1` signal before starting Keymaster, Gatekeeper and servicemanager.
+- Existing `crypto.ready=0` stop behavior is unchanged.
+- Change commit: `2698d1986291bbb56fa7f80a6ea464e171d86365`.
+- This is a reasoned init-flow correction, not yet proven by a real boot. Runtime HAL registration and FDE decryption remain unverified. If the MTK TEE implementation requires an additional vendor daemon or readiness condition, that still needs to be identified.
+
+### Regression guard added
+- Added `scripts/audit_recovery_image.py` to unpack the Android boot image, decompress the LZMA ramdisk, parse its CPIO entries, require the Keymaster/Gatekeeper payload and linker config, and recursively check the ELF dependency graph using `readelf`.
+- The script also asserts the MTK Keymaster activation trigger and checks that the old Qualcomm listener property is absent.
+- Added a CI step to run this script after image-size validation. The workflow explicitly installs `binutils` for `readelf` and ignores script-only commits to avoid unnecessary full Android builds.
+- Script commit: `119c32ca5eff6753510e77cbbbcc3fb6bd189366`; follow-up trigger assertion commit: `c72beee7d1ef84efa6392f7550dc3fd18018953e`; workflow commit: `7037cf1c2b2cacc32b3da34ec513fc727d5a5967`.
+- The script was locally tested against the previous successful artifact and passed: 16,777,216-byte image, 507 ramdisk entries, 27 recursively reached ELF objects, required payload and linker config present.
+- New validation build after the init correction: [GitHub Actions run 53099543584](https://github.com/kitunetteiiyone-hub/TAB-A05-BA1-Next-TWRP/actions/runs/53099543584). At the time of this update it was queued; a preceding run for the script-only commit was still in progress and should be treated as superseded/cancelled by concurrency handling. Confirm the final run result before considering the init change build-validated.
+
+### Checklist update
+- [x] Remove the unsupported Qualcomm-style property trigger from the MTK recovery init.
+- [x] Gate crypto service startup on hwservicemanager running plus recovery crypto readiness.
+- [x] Add repeatable CI checks for ramdisk content, linker paths and recursive Keymaster/Gatekeeper ELF dependencies.
+- [ ] Confirm the new CI build and static audit step pass.
+- [ ] Confirm runtime HIDL service registration and /data FDE decryption through a verified safe boot path.
+
+- 2027-01-01: Updated MTK crypto service activation logic and added an automated CI regression check. No tablet-side operation, flash, unlock, wipe or format was performed.
