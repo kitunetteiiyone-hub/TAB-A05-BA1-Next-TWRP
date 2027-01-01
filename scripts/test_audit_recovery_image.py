@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Unit tests for the defensive newc CPIO extractor."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from audit_recovery_image import unpack_newc
+
+
+def align4(value):
+    return (value + 3) & ~3
+
+
+def record(name, payload=b"", mode=0o100644, crc=False):
+    name_bytes = name.encode("utf-8") + b"\0"
+    fields = [
+        1, mode, 0, 0, 1, 0, len(payload),
+        0, 0, 0, 0, len(name_bytes),
+        sum(payload) & 0xffffffff if crc else 0,
+    ]
+    magic = b"070702" if crc else b"070701"
+    header = magic + b"".join(f"{value:08x}".encode("ascii") for value in fields)
+    data = header + name_bytes
+    data += b"\0" * (align4(len(data)) - len(data))
+    data += payload
+    data += b"\0" * (align4(len(data)) - len(data))
+    return data
+
+
+def archive(*records):
+    return b"".join(records) + record("TRAILER!!!", mode=0)
+
+
+class NewcExtractorTests(unittest.TestCase):
+    def extract(self, data):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name) / "root"
+        root.mkdir()
+        return unpack_newc(data, root), root
+
+    def assert_rejected(self, data, message_fragment):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "root"
+            root.mkdir()
+            with self.assertRaisesRegex(ValueError, message_fragment):
+                unpack_newc(data, root)
+
+    def test_valid_regular_file_and_nested_path(self):
+        entries, root = self.extract(archive(
+            record("etc/config", b"ok"),
+            record("sbin/tool", b"binary", mode=0o100755),
+        ))
+        self.assertIn("etc/config", entries)
+        self.assertEqual((root / "etc/config").read_bytes(), b"ok")
+        self.assertEqual((root / "sbin/tool").read_bytes(), b"binary")
+        self.assertEqual((root / "sbin/tool").stat().st_mode & 0o777, 0o755)
+
+    def test_crc_archive(self):
+        entries, root = self.extract(archive(record("crc.txt", b"checksum", crc=True)))
+        self.assertIn("crc.txt", entries)
+        self.assertEqual((root / "crc.txt").read_bytes(), b"checksum")
+
+    def test_bad_magic_rejected(self):
+        data = bytearray(archive(record("ok")))
+        data[0:6] = b"BADBAD"
+        self.assert_rejected(bytes(data), "invalid CPIO magic")
+
+    def test_missing_name_nul_rejected(self):
+        data = bytearray(archive(record("x")))
+        data[110 + 1] = ord("z")
+        self.assert_rejected(bytes(data), "not NUL-terminated")
+
+    def test_truncated_payload_rejected(self):
+        data = record("payload", b"123456")
+        self.assert_rejected(data[:align4(110 + len(b"payload\\0")) + 2], "payload exceeds archive")
+
+    def test_checksum_mismatch_rejected(self):
+        data = bytearray(archive(record("crc.txt", b"checksum", crc=True)))
+        data[-(110 + len(b"TRAILER!!!\\0") + 4):]  # trailer follows the CRC entry
+        payload_offset = align4(110 + len(b"crc.txt\\0"))
+        data[payload_offset] ^= 1
+        self.assert_rejected(bytes(data), "CRC mismatch")
+
+    def test_missing_trailer_rejected(self):
+        self.assert_rejected(record("no-trailer"), "TRAILER!!! entry is missing")
+
+    def test_parent_traversal_rejected(self):
+        self.assert_rejected(archive(record("../outside")), "unsafe CPIO path")
+
+    def test_absolute_path_rejected(self):
+        self.assert_rejected(archive(record("/outside")), "unsafe CPIO path")
+
+    def test_duplicate_entry_rejected(self):
+        self.assert_rejected(
+            archive(record("same", b"one"), record("same", b"two")),
+            "duplicate CPIO path",
+        )
+
+    def test_symlink_parent_escape_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "root"
+            root.mkdir()
+            data = archive(
+                record("pivot", b"../outside", mode=0o120777),
+                record("pivot/file", b"must-not-write"),
+            )
+            with self.assertRaisesRegex(ValueError, "escapes extraction root"):
+                unpack_newc(data, root)
+            self.assertFalse((Path(temp) / "outside" / "file").exists())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
