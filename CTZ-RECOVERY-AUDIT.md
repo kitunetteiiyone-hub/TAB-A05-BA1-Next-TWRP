@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01; audit refreshed):** The latest successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). The current branch head contains documentation-only audit corrections after that build; it does not have a newer build. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property, DTBO-structure and fstab-selection checks have been recorded. This is **build- and static-audit-validated only**, not tablet-tested. Exact overlay-to-device matching, the remaining Android-fstab `autoformat` consumer question, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
+> **Current status (2027-01-01; cleanup build pending):** The last confirmed successful recovery build is CI run #19, commit `eea9adaf595f16b4c0c8d5b709424db53f068a94` (16,777,216-byte image; SHA-256 `08657b6134a64c6561d2c9add9db8db4de52e02c802402afc3e68880eb3deb67`). A new CI run #42 is queued for commit `9cf5cd725120f742eddf3f2896e27911dce8300e` to validate the factory-fstab safety change and expanded audit script; it is not yet a pass. Static image, init-import, ADB-path, HIDL/VINTF, ELF dependency, boot-property and DTBO-structure checks are recorded. The recovery fstab autoformat option has now been removed and is guarded by CI, but the tablet remains untested. Exact overlay-to-device matching, TEE/HAL runtime behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot, unlock, flash, wipe, format, root or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -695,3 +695,25 @@
 
 ### Stop condition
 The safe, source-and-build audit is complete to the extent supported by the current repository and CI evidence. The remaining items require evidence unavailable from static repository inspection or would require device-security changes / device-side operations outside this audit's scope. Do not describe the tablet as recovered, unlocked, rooted, or running TWRP. Do not treat the image artifact as ready to flash.
+
+## Repository safety cleanup and factory-partition guard (2027-01-01)
+
+### Factory partition configuration
+- Removed the Android fs_mgr `autoformat` token from all three tracked fstab copies: `etc/fstab.mt8168`, `recovery/root/etc/recovery.fstab`, and `recovery/root/fstab.mt8168`. The `/factory` row remains present with its existing wait/check behavior; this change removes automatic formatting behavior without deleting the mount declaration.
+- Added an explanatory comment beside the `/factory` row in each copy. The three files remain aligned.
+- Added CI checks that require exactly one `/factory` row in the packaged Android-style fstab files, reject `autoformat`, and reject `wipeingui` / `formattable` flags in the TWRP `/factory` entry.
+- The Android-fstab consumer path is still not fully traced. The destructive option is removed regardless, but runtime mount behavior is not claimed as tested.
+
+### Workflow and patch cleanup
+- The default `yoko` branch previously contained an old `build.yml` that patched TWRP to format and wipe `/data` automatically on boot/mount failure, and uploaded generated images to Releases. This was replaced at the default-branch workflow path with the maintained safe build workflow in `workflow_dispatch` mode only. The scheduled relay remains and dispatches the maintained build on `work/ctz-0101000-twrp-safety`.
+- Removed obsolete workflow files `1.yml`, `2.yml`, `22.yml`, `4.yml`, `n.yml`, `test91.yml`, and `test99.yml` from both branch tips. They included unrelated image-signing/test-key workflows and redundant legacy build pipelines. The active maintained workflow is `build.yml`; the default-branch relay is `ctz-scheduled-build.yml`.
+- Removed the unused legacy patch files from both branch tips. In particular, `patch/twrp.patch` contained boot-time `/data` format/wipe behavior. None of these patches is applied by the maintained build.
+
+### Signing-key exposure
+- Removed `keys/recovery.pem` and bundled test-key PEM files from both branch tips, and added `.gitignore` rules to prevent re-adding private PEM/key files and local build outputs.
+- `keys/recovery.pem` was a PEM private-key structure in this public repository. Its deletion from branch tips does **not** remove it from Git history, forks, clones, caches or prior downloads. Treat it as publicly exposed and compromised; do not use it for signing or trust decisions.
+- Added `SECURITY.md` documenting this exposure. No Git history rewrite was attempted because it would rewrite public refs and disrupt clones/forks; that would require a separate deliberate decision.
+
+### Validation status
+- The fstab/script cleanup is committed on the maintained work branch. CI run #42 (commit `9cf5cd725120f742eddf3f2896e27911dce8300e`) was queued at the time of this update. Until it completes successfully, the new guard is source-reviewed but not CI-validated.
+- README now states that the image is not tablet-tested and is not ready to flash. No device operation was performed.
