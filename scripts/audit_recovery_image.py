@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 PARTITION_LIMIT = 16 * 1024 * 1024
 PAGE_SIZE_EXPECTED = 2048
@@ -58,34 +58,87 @@ def align(value, boundary):
 def unpack_newc(data, root):
     entries = {}
     pos = 0
-    while pos + 110 <= len(data):
+    trailer_seen = False
+    root_resolved = root.resolve()
+
+    while pos < len(data):
+        if pos + 110 > len(data):
+            raise ValueError(f"truncated CPIO header at offset {pos}")
         hdr = data[pos:pos + 110]
         if hdr[:6] not in (b"070701", b"070702"):
             raise ValueError(f"invalid CPIO magic at offset {pos}: {hdr[:6]!r}")
-        fields = [int(hdr[6 + i * 8:14 + i * 8], 16) for i in range(13)]
+        try:
+            fields = [int(hdr[6 + i * 8:14 + i * 8], 16) for i in range(13)]
+        except ValueError as exc:
+            raise ValueError(f"invalid CPIO hex field at offset {pos}") from exc
+
         mode, filesize, namesize = fields[1], fields[6], fields[11]
+        if namesize < 1:
+            raise ValueError(f"invalid CPIO name length at offset {pos}")
         pos += 110
-        name = data[pos:pos + namesize - 1].decode("utf-8", "surrogateescape")
-        pos = align(pos + namesize, 4)
-        payload = data[pos:pos + filesize]
-        pos = align(pos + filesize, 4)
+        name_end = pos + namesize
+        if name_end > len(data):
+            raise ValueError(f"CPIO name exceeds archive at offset {pos}")
+        name_bytes = data[pos:name_end]
+        if name_bytes[-1:] != b"\\0":
+            raise ValueError(f"CPIO name is not NUL-terminated at offset {pos}")
+        name = name_bytes[:-1].decode("utf-8", "surrogateescape")
+        pos = align(name_end, 4)
+        if pos > len(data):
+            raise ValueError("CPIO name padding exceeds archive")
+
+        payload_end = pos + filesize
+        if payload_end > len(data):
+            raise ValueError(f"CPIO payload exceeds archive for {name!r}")
+        payload = data[pos:payload_end]
+        pos = align(payload_end, 4)
+        if pos > len(data):
+            raise ValueError(f"CPIO payload padding exceeds archive for {name!r}")
+
+        if hdr[:6] == b"070702" and (sum(payload) & 0xffffffff) != fields[12]:
+            raise ValueError(f"CPIO CRC mismatch for {name!r}")
+
         if name == "TRAILER!!!":
+            if filesize != 0:
+                raise ValueError("CPIO trailer has a non-empty payload")
+            trailer_seen = True
             break
+
         clean = name
         while clean.startswith("./"):
             clean = clean[2:]
-        if not clean or clean.startswith("/") or clean.startswith("../") or "/../" in clean:
+        parts = PurePosixPath(clean).parts
+        if (
+            not clean or clean.startswith("/") or "\\" in clean
+            or any(part in ("", ".", "..") for part in parts)
+        ):
             raise ValueError(f"unsafe CPIO path: {name!r}")
+        if clean in entries:
+            raise ValueError(f"duplicate CPIO path: {clean!r}")
+
         path = root / clean
+        parent_resolved = path.parent.resolve()
+        if not parent_resolved.is_relative_to(root_resolved):
+            raise ValueError(f"CPIO path escapes extraction root: {name!r}")
         path.parent.mkdir(parents=True, exist_ok=True)
-        if (mode & 0o170000) == 0o120000:
+        if path.is_symlink() or path.exists():
+            raise ValueError(f"CPIO path collides with an existing entry: {name!r}")
+
+        file_type = mode & 0o170000
+        if file_type == 0o120000:
             target = payload.decode("utf-8", "surrogateescape")
-            if not path.exists() and not path.is_symlink():
-                path.symlink_to(target)
-        elif (mode & 0o170000) == 0o100000:
+            path.symlink_to(target)
+        elif file_type == 0o100000:
             path.write_bytes(payload)
             path.chmod(mode & 0o777)
+        elif file_type not in (0o040000, 0o010000, 0o020000, 0o060000, 0o140000):
+            raise ValueError(f"unsupported CPIO file type for {name!r}: {file_type:o}")
         entries[clean] = mode
+
+    if not trailer_seen:
+        raise ValueError("CPIO TRAILER!!! entry is missing")
+    if any(data[pos:]):
+        raise ValueError("non-zero data follows CPIO trailer")
     return entries
 
 
