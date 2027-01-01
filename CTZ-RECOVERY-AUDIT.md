@@ -781,3 +781,9 @@ The tablet was connected over ADB in its normal Android 9 session and reported t
 Partition-size reads through the attempted `/sys/class/block/.../size` paths returned no values (errors had been suppressed in that command), and reading `/proc/partitions` as the ADB shell was explicitly denied. Therefore, no new raw partition byte counts are claimed from this session. The existing recovery-partition capacity remains based on the earlier established 16 MiB partition evidence.
 
 These observations are read-only Android-side evidence only. No bootloader state was changed and no partition write, recovery boot, wipe, format, or root operation was performed.
+
+### Android-side `/data` capacity observation
+
+- A later read-only ADB check ran `df -h /data` successfully. Android reported `/dev/block/dm-2` mounted at `/data`, total displayed size approximately 11G, used approximately 140M, and available approximately 11G (2% used).
+- Attempts to read per-partition sysfs `size` values for `mmcblk0p14`, `mmcblk0p15`, `mmcblk0p18`, and `mmcblk0p32` were denied by Android's shell permissions. This is an access-control result, not evidence that those block devices are absent.
+- The `df` figure describes the mounted encrypted userdata filesystem, not the raw recovery partition. It does not change the separately established 16 MiB recovery-partition capacity or the exact-16-MiB image-size warning.
