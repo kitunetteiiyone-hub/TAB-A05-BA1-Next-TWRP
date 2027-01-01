@@ -582,6 +582,35 @@ class ElfDependencyGraphTests(unittest.TestCase):
         self.assertEqual(unreadable, ["sbin/app"])
         self.assertEqual(missing, [])
 
+    def test_search_directory_order_is_preserved(self):
+        (self.root / "vendor/lib64/liba.so").parent.mkdir(parents=True, exist_ok=True)
+        (self.root / "vendor/lib64/liba.so").write_bytes(b"second")
+        self.entries.add("vendor/lib64/liba.so")
+        info = self.reader({
+            "sbin/app": (["liba.so"], None),
+            "sbin/liba.so": ([], "liba.so"),
+            "vendor/lib64/liba.so": ([], "liba.so"),
+        })
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["vendor/lib64", "sbin"], info
+        )
+        self.assertIn("vendor/lib64/liba.so", visited)
+        self.assertNotIn("sbin/liba.so", visited)
+        self.assertEqual(missing, [])
+        self.assertEqual(unreadable, [])
+
+    def test_soname_fallback_finds_library_outside_search_dirs(self):
+        info = self.reader({
+            "sbin/app": (["libb.so"], None),
+            "vendor/lib64/libb.so": ([], "libb.so"),
+        })
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], info
+        )
+        self.assertIn("vendor/lib64/libb.so", visited)
+        self.assertEqual(missing, [])
+        self.assertEqual(unreadable, [])
+
     def test_dependency_cycles_terminate(self):
         info = self.reader({
             "sbin/app": (["liba.so"], None),
