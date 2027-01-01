@@ -130,6 +130,18 @@ Known access limitation: the user previously attempted to open Developer Options
 
 Additional user recollection about the timing (2027-01-02): the user clarified that the accidental tap was on the Benesse 「スタート」 control, not a separate control labelled 「はじめる」. They report that the screen visibly changed briefly after the tap, then they quickly returned. The user suspects this may be related to the subsequent ADB disappearance. This is a temporal clue only: no direct evidence yet proves that the Start action changed USB mode, disabled ADB, restarted a service, or caused the disconnect. Record as a hypothesis, not a diagnosis.
 
+Post-reboot IOService interface observation (2027-01-02 00:27 JST): the user ran a filtered `ioreg -p IOService -w 0 -l` query. Under the `TAB-A05-BA1@01140000` USB device node, macOS showed a single registered child interface:
+- `MTP@0 <class IOUSBHostInterface ...>`
+- `bInterfaceNumber=0`
+- `bInterfaceClass=255 (0xFF)`
+- `bInterfaceSubClass=255 (0xFF)`
+- `bInterfaceProtocol=0x00`
+- Interface string: `MTP`
+
+No second child interface for ADB appeared in the reported filtered subtree. Android Open Source Project's `adb.h` defines the ADB USB interface tuple as `ADB_CLASS=0xFF`, `ADB_SUBCLASS=0x42`, `ADB_PROTOCOL=0x01`; AOSP's USB host enumeration checks interface descriptors against these values. The observed MTP tuple (`FF/FF/00`) does not match the ADB tuple (`FF/42/01`). This makes the diagnosis substantially stronger: the currently exposed USB configuration appears to publish MTP but not the ADB function, which explains why the Mac ADB server lists no device. This does not establish why ADB stopped being exposed or whether the accidental Benesse 「スタート」 tap caused it.
+
+The output is a filtered IORegistry view rather than a raw USB descriptor dump; describe the conclusion as "ADB interface not present in the observed IORegistry subtree", not as a complete forensic proof of all hidden/alternate configurations. The device reports only one USB configuration (`bNumConfigurations=1`) in prior observations, but do not infer more than the reported descriptors establish.
+
 Next safe checks:
 - Inspect the full IORegistry subtree and USB interface descriptors for TAB-A05-BA1 from macOS.
 - If a normal USB notification is visible without entering protected settings, record its displayed USB mode; do not change it unless the device offers an ordinary supported option and the user understands the impact.
