@@ -770,6 +770,15 @@ class FdtParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate FDT property"):
             parse_fdt_properties(make_fdt(structure))
 
+    def test_duplicate_node_path_rejected(self):
+        structure = struct.pack(">I", 1) + b"\0\0\0\0"
+        for _ in range(2):
+            structure += struct.pack(">I", 1) + b"child\0\0\0"
+            structure += struct.pack(">I", 2)
+        structure += struct.pack(">II", 2, 9)
+        with self.assertRaisesRegex(ValueError, "duplicate FDT node path"):
+            parse_fdt_properties(make_fdt(structure))
+
     def test_unknown_structure_token_rejected(self):
         structure = struct.pack(">II", 1, 0) + struct.pack(">I", 77)
         blob = make_fdt(structure)
