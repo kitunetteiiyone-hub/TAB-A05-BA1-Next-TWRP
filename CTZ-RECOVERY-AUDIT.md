@@ -274,3 +274,34 @@
 - ELF `DT_NEEDED` inspection of `libpuresoftkeymasterdevice.so`, `libkeymaster3device.so`, and the Keymaster 3.0 implementation found each direct dependency by basename in the extracted recovery ramdisk. In particular, both Keymaster 3.0 libraries' `libpuresoftkeymasterdevice.so` dependency is now satisfied in the image. This is a static packaging/dependency check, not proof of runtime linker success or successful FDE decryption.
 - The final image still fits the recovery partition exactly, at the full 16 MiB limit. There is no remaining size margin.
 - Disposition: the previously identified missing-library packaging issue is resolved at the image-content level. Remaining validation includes recovery boot/runtime service startup, correct linker search/SELinux behavior, and actual encrypted `/data` decryption. Those cannot be claimed from CI alone. No image was flashed or booted; no bootloader unlock or tablet-side modification was performed.
+
+
+## Static audit — Keymaster linker paths and init activation (2027-01-01)
+
+### Linker configuration: positive result
+- Inspected the latest extracted CI artifact (run #53096790699), not just the source tree.
+- `init.recovery.ldconfig.rc` exports `LD_CONFIG_FILE=/sbin/ld.config.txt` during the `fs` action.
+- The ramdisk's `/sbin/ld.config.txt` defines a non-isolated legacy default namespace. Its search paths include `/sbin`, `/system/lib64`, `/vendor/lib64`, and `/odm/lib64`.
+- The main recovery `init.rc` also exports `LD_LIBRARY_PATH=/sbin:/system/lib64:/vendor/lib64`.
+- The Keymaster 3.0 service executable and implementation libraries are in `/sbin`; the vendor HAL copies are in `/vendor/lib64` and `/vendor/lib64/hw`. The pure-software Keymaster library is in `/sbin`.
+- This makes the previously observed direct dependency locations consistent with the configured linker search paths. It is materially stronger than merely finding same-named files in the archive.
+- `readelf -d` on the Keymaster service and implementation libraries showed ordinary `DT_NEEDED` entries and no explicit `RPATH` or `RUNPATH`; the configured default search paths are therefore relevant.
+- **Limit:** this is a static configuration check. It does not execute Android's linker, prove namespace/config parsing at runtime, validate every transitive dependency of every loaded library, or prove SELinux allows the service to load.
+
+### Keymaster service activation: one real uncertainty and one stale fallback
+- The active device-specific service is declared as `keymaster-3-0 /sbin/android.hardware.keymaster@3.0-service` in `init.recovery.mt8168.rc`.
+- It is marked `disabled` and is started only by the trigger `on property:vendor.sys.listeners.registered=true`. The same file sets `crypto.ready=1` on `on init`; its `crypto.ready=0` action stops Keymaster, Gatekeeper and servicemanager.
+- No text init file in the extracted ramdisk sets `vendor.sys.listeners.registered`. A service binary or framework component could set it, so this is **unresolved**, not proof the trigger can never fire. The next check should identify the property setter in the pinned Android 9 / TeamWin source or runtime logs.
+- The imported generic vold-decrypt fragment separately defines `ven_keymaster-3-0` at `/vendor/bin/hw/android.hardware.keymaster@3.0-service`. That executable path is absent from the extracted ramdisk; the source tree and artifact instead contain the recovery service at `/sbin/android.hardware.keymaster@3.0-service`.
+- The generic `ven_keymaster-3-0` service is `disabled` and `oneshot`, and no init trigger in the extracted ramdisk starts it. `TW_CRYPTO_USE_SYSTEM_VOLD` is not enabled in this device tree. Disposition: this looks like an unused generic system-vold fallback stanza, not the active native TWRP Keymaster service. Do not add a second binary just to satisfy this dormant path unless a later source trace proves the fallback is required.
+- SELinux file-context rules include the stock vendor Keymaster service path, but the actual recovery service is launched from `/sbin` with an explicit recovery seclabel. Static context-file presence does not prove runtime access or HAL registration.
+
+### Checklist update
+- [x] Inspect the actual artifact's linker config and its init export.
+- [x] Compare configured linker search paths with the Keymaster library locations.
+- [x] Distinguish the active `/sbin` Keymaster service from the disabled generic `/vendor/bin/hw` fallback.
+- [ ] Identify who sets `vendor.sys.listeners.registered=true` in the exact Android 9 TWRP recovery flow.
+- [ ] Inspect complete transitive dependencies for the Keymaster service and all libraries it loads, not only direct `DT_NEEDED` names.
+- [ ] Validate relevant SELinux policy and runtime service registration; cannot be established from archive inspection alone.
+
+- 2027-01-01: Linker search paths are statically consistent with the current Keymaster library placement. The primary remaining source-level uncertainty is the property trigger that starts the device-specific Keymaster service. The generic vendor Keymaster service path is absent but appears to be an unused disabled system-vold fallback. No source or device changes were made.
