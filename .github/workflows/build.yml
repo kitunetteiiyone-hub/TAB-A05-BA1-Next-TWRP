@@ -32,6 +32,7 @@ jobs:
       MAKEFILE_NAME: omni_a05ba
       PRODUCT_DEVICE: a05ba
       RECOVERY_PARTITION_SIZE: 16777216
+      CCACHE_DIR: ${{ runner.temp }}/ctz-ccache
 
     steps:
       - name: Check out CTZ device tree
@@ -59,6 +60,21 @@ jobs:
             python2 binutils
           sudo update-alternatives --install /usr/bin/python python /usr/bin/python2 1
           python --version
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/ctz-ccache
+          key: ctz-twrp9-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ctz-twrp9-${{ runner.os }}-
+
+      - name: Configure compiler cache
+        run: |
+          set -eu
+          mkdir -p "$CCACHE_DIR"
+          ccache --max-size=2G
+          ccache --show-config
 
       - name: Install OpenJDK 8
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -122,10 +138,23 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          export USE_CCACHE=1
+          export CCACHE_EXEC="$(command -v ccache)"
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           lunch "${MAKEFILE_NAME}-eng"
           mka recoveryimage 2>&1 | tee "$GITHUB_WORKSPACE/recovery-build.log"
+
+      - name: Report compiler cache statistics
+        if: always()
+        run: ccache --show-stats || true
+
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/ctz-ccache
+          key: ctz-twrp9-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Validate recovery image
         working-directory: workspace
