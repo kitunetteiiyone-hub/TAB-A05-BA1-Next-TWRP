@@ -386,7 +386,7 @@ def parse_fdt_properties(data):
     if len(data) < 40:
         raise ValueError("truncated FDT header")
     (
-        magic, total_size, off_struct, off_strings, _off_reserve,
+        magic, total_size, off_struct, off_strings, off_reserve,
         _version, _last_comp, _boot_cpuid, size_strings, size_struct,
     ) = struct.unpack_from(">10I", data, 0)
     if magic != 0xD00DFEED:
