@@ -764,3 +764,20 @@ The safe, source-and-build audit is complete to the extent supported by the curr
 - CI run #45 succeeded and executed this parser against the rebuilt image. The automated guard is now CI-validated: the generated image passed the base-FDT/DTBO fixup resolution check (44/44), the expected panel/touch compatible checks, and the `androidboot.dtbo_idx=0` check. Runtime application and physical hardware selection remain unverified.
 ### Default-branch BoardConfig alignment
 - The default `yoko` branch had an additional `androidboot.vbmeta.device_state=unlocked` kernel command-line property that was absent from the maintained work branch. Replaced the default-branch `BoardConfig.mk` with the maintained configuration, removing that false unlocked-state declaration and aligning the hardware identity, security patch level and MTP exclusion settings. No bootloader state was changed; the tablet remains reported as locked.
+
+## Read-only comparison with the physical Android installation (2027-01-01)
+
+The tablet was connected over ADB in its normal Android 9 session and reported the following properties:
+
+- Model/device: `TAB-A05-BA1`; fingerprint `Panasonic/TAB-A05-BA1/TAB-A05-BA1:9/01.01.000/01.01.000:user/release-keys`.
+- Android release: `9`; security patch: `2021-11-05`.
+- Boot state properties: `ro.boot.flash.locked=1`, `ro.boot.verifiedbootstate=green`, `ro.boot.vbmeta.device_state=locked`.
+- Crypto properties: `ro.crypto.state=encrypted`, `ro.crypto.type=block`.
+- ADB shell identity: `uid=2000(shell)`; no root access was observed.
+- By-name links resolve `boot` to `mmcblk0p14`, `recovery` to `mmcblk0p15`, `dtbo` to `mmcblk0p18`, and `userdata` to `mmcblk0p32`, matching the partition map already used for static work.
+- `/proc/mounts` showed `/data` mounted as ext4 on `/dev/block/dm-2` with read/write mount options, while `/vendor` was mounted read-only on `/dev/block/dm-1`. This confirms Android has brought up its encrypted data mapping in the normal OS; it does not establish that a separate recovery environment can decrypt it.
+- `fastboot devices -l` returned no device while Android was running. This is expected for the current ADB session and does not test fastboot-mode enumeration.
+
+Partition-size reads through the attempted `/sys/class/block/.../size` paths returned no values (errors had been suppressed in that command), and reading `/proc/partitions` as the ADB shell was explicitly denied. Therefore, no new raw partition byte counts are claimed from this session. The existing recovery-partition capacity remains based on the earlier established 16 MiB partition evidence.
+
+These observations are read-only Android-side evidence only. No bootloader state was changed and no partition write, recovery boot, wipe, format, or root operation was performed.
