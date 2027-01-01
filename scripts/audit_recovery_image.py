@@ -184,6 +184,21 @@ def unpack_newc(data, root):
 
 
 
+def read_regular_text(root, relative_path):
+    """Read a ramdisk text file without following archive-created symlinks."""
+    relative = PurePosixPath(relative_path)
+    if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+        raise ValueError(f"unsafe ramdisk file path: {relative_path!r}")
+    path = root
+    for part in relative.parts:
+        path = path / part
+        if path.is_symlink():
+            raise ValueError(f"refusing to follow ramdisk symlink: {relative_path!r}")
+    if not path.is_file():
+        raise ValueError(f"ramdisk text file is missing or not regular: {relative_path!r}")
+    return path.read_text(errors="replace")
+
+
 def extract_service_stanza(lines, service_name, executable):
     """Return one init service stanza with real newline separators, or None."""
     declaration = f"service {service_name} {executable}"
@@ -382,7 +397,11 @@ def resolve_elf_dependency_graph(entries, root, start_elfs, search_dirs, info_re
         if rel in visited:
             continue
         visited.add(rel)
-        info = info_reader(root / rel)
+        elf_path = root / rel
+        if elf_path.is_symlink() or not elf_path.is_file():
+            unreadable.append(rel)
+            continue
+        info = info_reader(elf_path)
         if info is None:
             unreadable.append(rel)
             continue
@@ -597,7 +616,7 @@ def main():
                 "FAIL: required ramdisk entries missing: " + ", ".join(missing)
             )
 
-        main_init = (root / "init.rc").read_text(errors="replace")
+        main_init = read_regular_text(root, "init.rc")
         expected_imports = (
             "/init.recovery.ldconfig.rc",
             "/init.recovery.mksh.rc",
@@ -620,17 +639,17 @@ def main():
         for fstab_rel in ("etc/recovery.fstab", "fstab.mt8168"):
             if fstab_rel not in entries:
                 raise SystemExit(f"FAIL: expected recovery fstab missing: {fstab_rel}")
-            fstab_text = (root / fstab_rel).read_text(errors="replace")
+            fstab_text = read_regular_text(root, fstab_rel)
             factory_errors = validate_android_factory_fstab(fstab_text, fstab_rel)
             if factory_errors:
                 raise SystemExit("FAIL: " + "; ".join(factory_errors))
 
-        twrp_fstab = (root / "etc/twrp.fstab").read_text(errors="replace")
+        twrp_fstab = read_regular_text(root, "etc/twrp.fstab")
         twrp_factory_errors = validate_twrp_factory_fstab(twrp_fstab)
         if twrp_factory_errors:
             raise SystemExit("FAIL: " + "; ".join(twrp_factory_errors))
 
-        vold_init = (root / "init.recovery.vold_decrypt.rc").read_text(errors="replace")
+        vold_init = read_regular_text(root, "init.recovery.vold_decrypt.rc")
         vold_import_errors = validate_vold_imports(
             vold_init,
             (
@@ -643,12 +662,12 @@ def main():
         if vold_import_errors:
             raise SystemExit("FAIL: " + "; ".join(vold_import_errors))
 
-        usb_init = (root / "init.recovery.usb.rc").read_text(errors="replace")
+        usb_init = read_regular_text(root, "init.recovery.usb.rc")
         usb_errors = validate_usb_init_config(usb_init)
         if usb_errors:
             raise SystemExit("FAIL: " + "; ".join(usb_errors))
 
-        init_rc = (root / "init.recovery.mt8168.rc").read_text(errors="replace")
+        init_rc = read_regular_text(root, "init.recovery.mt8168.rc")
         mtk_init_errors = validate_mtk_init_config(init_rc)
         if mtk_init_errors:
             raise SystemExit("FAIL: " + "; ".join(mtk_init_errors))
@@ -666,12 +685,12 @@ def main():
         if init_errors:
             raise SystemExit("FAIL: " + "; ".join(init_errors))
 
-        recovery_service = (root / "init.recovery.service.rc").read_text(errors="replace")
+        recovery_service = read_regular_text(root, "init.recovery.service.rc")
         recovery_service_errors = validate_recovery_service_config(recovery_service)
         if recovery_service_errors:
             raise SystemExit("FAIL: " + "; ".join(recovery_service_errors))
 
-        prop_default = (root / "prop.default").read_text(errors="replace")
+        prop_default = read_regular_text(root, "prop.default")
         property_errors = validate_recovery_properties(prop_default)
         if property_errors:
             raise SystemExit("FAIL: " + "; ".join(property_errors))
@@ -693,12 +712,12 @@ def main():
             raise SystemExit(f"FAIL: embedded base-FDT/DTBO audit failed: {exc}") from exc
 
 
-        vendor_manifest = (root / "vendor/manifest.xml").read_text(errors="replace")
+        vendor_manifest = read_regular_text(root, "vendor/manifest.xml")
         for hal in ("android.hardware.keymaster", "android.hardware.gatekeeper"):
             if hal not in vendor_manifest:
                 raise SystemExit(f"FAIL: vendor VINTF manifest missing {hal}")
 
-        hwservice_contexts = (root / "plat_hwservice_contexts").read_text(errors="replace")
+        hwservice_contexts = read_regular_text(root, "plat_hwservice_contexts")
         for interface in (
             "android.hardware.keymaster::IKeymasterDevice",
             "android.hardware.gatekeeper::IGatekeeper",
@@ -706,11 +725,11 @@ def main():
             if interface not in hwservice_contexts:
                 raise SystemExit(f"FAIL: missing HIDL service context for {interface}")
 
-        ueventd_mtk = (root / "ueventd.mt8168.rc").read_text(errors="replace")
+        ueventd_mtk = read_regular_text(root, "ueventd.mt8168.rc")
         if not re.search(r"^/dev/trustzone\s+0660\s+system\s+drmrpc$", ueventd_mtk, re.MULTILINE):
             raise SystemExit("FAIL: MT8168 TrustZone ueventd permission rule missing")
 
-        config = (root / "sbin/ld.config.txt").read_text(errors="replace")
+        config = read_regular_text(root, "sbin/ld.config.txt")
         if "namespace.default.search.paths  = /sbin" not in config:
             raise SystemExit("FAIL: linker config does not search /sbin")
         if "namespace.default.search.paths += /vendor/${LIB}" not in config:
