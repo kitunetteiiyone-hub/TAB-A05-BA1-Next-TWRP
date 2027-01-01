@@ -167,20 +167,22 @@ def extract_service_stanza(lines, service_name, executable):
 def validate_init_imports(main_init, expected_imports, entries, hardware, stale_imports=()):
     """Return missing, unresolved, and stale init import errors."""
     errors = []
+    directives = {
+        line.split("#", 1)[0].strip()
+        for line in main_init.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
     for import_path in expected_imports:
-        if f"import {import_path}" not in main_init:
+        if f"import {import_path}" not in directives:
             errors.append(f"missing init import: {import_path}")
             continue
         resolved = import_path.replace("${ro.hardware}", hardware).lstrip("/")
         if resolved not in entries:
             errors.append(f"init import target missing from ramdisk: {resolved}")
     for stale_import in stale_imports:
-        if f"import {stale_import}" in main_init:
+        if f"import {stale_import}" in directives:
             errors.append(f"stale optional init import remains: {stale_import}")
     return errors
-
-
-
 
 
 def validate_android_factory_fstab(fstab_text, fstab_name):
