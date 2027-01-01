@@ -152,6 +152,32 @@ class NewcExtractorTests(unittest.TestCase):
         self.assertTrue((root / "link").is_symlink())
         self.assertEqual((root / "link").read_text(), "contents")
 
+    def test_regular_file_cannot_be_used_as_parent(self):
+        self.assert_rejected(
+            archive(record("node", b"file"), record("node/child", b"data")),
+            "parent path is not a directory",
+        )
+
+    def test_explicit_directory_is_materialized(self):
+        entries, root = self.extract(archive(record("empty", mode=0o040755)))
+        self.assertIn("empty", entries)
+        self.assertTrue((root / "empty").is_dir())
+
+    def test_directory_entry_after_implicit_parent_is_accepted(self):
+        entries, root = self.extract(archive(
+            record("nested/file", b"data"),
+            record("nested", mode=0o040755),
+        ))
+        self.assertIn("nested", entries)
+        self.assertTrue((root / "nested").is_dir())
+        self.assertEqual((root / "nested/file").read_bytes(), b"data")
+
+    def test_symlink_target_with_nul_is_rejected(self):
+        self.assert_rejected(
+            archive(record("link", b"target\\0suffix", mode=0o120777)),
+            "invalid CPIO symlink target",
+        )
+
 
 class InitServiceStanzaTests(unittest.TestCase):
     def test_multiline_stanza_preserves_real_newlines(self):
@@ -665,6 +691,12 @@ class AndroidBootHeaderTests(unittest.TestCase):
 
     def test_ramdisk_out_of_bounds_rejected(self):
         blob = bytearray(self.make_image(4099))
+        with self.assertRaisesRegex(ValueError, "ramdisk segment exceeds image bounds"):
+            parse_android_boot_header(bytes(blob))
+
+    def test_kernel_size_that_pushes_ramdisk_past_image_is_rejected(self):
+        blob = bytearray(self.make_image())
+        struct.pack_into("<I", blob, 8, 0xffffffff)
         with self.assertRaisesRegex(ValueError, "ramdisk segment exceeds image bounds"):
             parse_android_boot_header(bytes(blob))
 
