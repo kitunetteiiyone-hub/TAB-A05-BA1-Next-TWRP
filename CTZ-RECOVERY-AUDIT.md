@@ -596,3 +596,15 @@
 - This remains static FDT inspection, not proof that the bootloader selects/applies the expected base FDT and overlay at runtime.
 
 - 2027-01-01: Confirmed the stock prebuilt kernel segment includes an MT8168 base FDT with the correct hardware bootarg, and the recovery image includes a separate MT8168-oriented overlay tree.
+
+
+## Static audit — ADB recovery USB startup path (run #16 artifact, 2027-01-01)
+
+- Confirmed the ramdisk contains `init.recovery.usb.rc` and the `/sbin/adbd` executable.
+- The MT8168 init file mounts configfs, sets `sys.usb.configfs=1`, selects controller `11201000.usb`, and sets `sys.usb.config=adb`.
+- The generic recovery USB init file starts adbd when `sys.usb.config=adb` and `sys.usb.configfs=1`; after FunctionFS reports ready, it links the ADB function and binds the UDC.
+- `prop.default` also sets `persist.sys.usb.config=adb`. The default path therefore converges on ADB without requiring the user to switch USB mode.
+- MTP-related init branches remain conditional in both USB init files, but the TWRP MTP implementation is excluded and the default configuration is ADB. No MTP cleanup was made because the same init files also implement the working ADB path.
+- This is a source/ramdisk control-flow check only. It does not prove that the physical USB controller, cable, host driver or live ADB transport works on the tablet.
+
+- 2027-01-01: ADB startup path traced through MT8168 configfs setup and the recovery USB property triggers.
