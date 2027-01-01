@@ -7,10 +7,12 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 PARTITION_LIMIT = 16 * 1024 * 1024
 PAGE_SIZE_EXPECTED = 2048
+FDT_MAGIC = b"\xd0\x0d\xfe\xed"
 CORE_ELFS = [
     "sbin/android.hardware.keymaster@3.0-service",
     "sbin/android.hardware.keymaster@3.0-impl.so",
@@ -99,6 +101,124 @@ def dynamic_info(path):
     needed = re.findall(r"Shared library: \[(.*?)\]", proc.stdout)
     soname = re.search(r"Library soname: \[(.*?)\]", proc.stdout)
     return needed, soname.group(1) if soname else None
+
+
+def parse_fdt_properties(data):
+    if len(data) < 40:
+        raise ValueError("truncated FDT header")
+    (
+        magic, total_size, off_struct, off_strings, _off_reserve,
+        _version, _last_comp, _boot_cpuid, size_strings, size_struct,
+    ) = struct.unpack_from(">10I", data, 0)
+    if magic != 0xD00DFEED:
+        raise ValueError("invalid FDT magic")
+    if total_size < 40 or total_size > len(data):
+        raise ValueError(f"invalid FDT total size {total_size}")
+    if off_struct + size_struct > total_size:
+        raise ValueError("FDT structure block exceeds total size")
+    if off_strings + size_strings > total_size:
+        raise ValueError("FDT strings block exceeds total size")
+
+    structure = data[off_struct:off_struct + size_struct]
+    strings = data[off_strings:off_strings + size_strings]
+    props = {}
+    stack = []
+    pos = 0
+    ended = False
+    while pos + 4 <= len(structure):
+        token, = struct.unpack_from(">I", structure, pos)
+        pos += 4
+        if token == 1:  # FDT_BEGIN_NODE
+            end = structure.find(b"\0", pos)
+            if end < 0:
+                raise ValueError("unterminated FDT node name")
+            stack.append(structure[pos:end].decode("utf-8", "replace"))
+            pos = align(end + 1, 4)
+        elif token == 2:  # FDT_END_NODE
+            if not stack:
+                raise ValueError("unbalanced FDT end-node token")
+            stack.pop()
+        elif token == 3:  # FDT_PROP
+            if pos + 8 > len(structure):
+                raise ValueError("truncated FDT property header")
+            length, nameoff = struct.unpack_from(">II", structure, pos)
+            pos += 8
+            if nameoff >= len(strings):
+                raise ValueError("invalid FDT property-name offset")
+            name_end = strings.find(b"\0", nameoff)
+            if name_end < 0:
+                raise ValueError("unterminated FDT property name")
+            name = strings[nameoff:name_end].decode("utf-8", "replace")
+            if pos + length > len(structure):
+                raise ValueError("FDT property exceeds structure block")
+            value = structure[pos:pos + length]
+            pos = align(pos + length, 4)
+            path = "/" + "/".join(part for part in stack if part)
+            props[(path, name)] = value
+        elif token == 4:  # FDT_NOP
+            continue
+        elif token == 9:  # FDT_END
+            ended = True
+            break
+        else:
+            raise ValueError(f"unknown FDT structure token {token}")
+    if not ended or stack:
+        raise ValueError("incomplete FDT structure")
+    return total_size, props
+
+
+def audit_embedded_dtbo(blob, page_size, kernel_size, ramdisk_end):
+    kernel_end = page_size + kernel_size
+    if kernel_end > len(blob):
+        raise ValueError("kernel segment exceeds image bounds")
+    decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        decompressor.decompress(blob[page_size:kernel_end])
+    except zlib.error as exc:
+        raise ValueError(f"gzip kernel decompression failed: {exc}") from exc
+    if not decompressor.eof:
+        raise ValueError("gzip kernel stream did not terminate")
+    base_fdt = decompressor.unused_data
+    if not base_fdt.startswith(FDT_MAGIC):
+        raise ValueError("embedded base FDT not found after compressed kernel")
+    _, base_props = parse_fdt_properties(base_fdt)
+
+    overlay_offset = blob.find(FDT_MAGIC, ramdisk_end)
+    if overlay_offset < 0:
+        raise ValueError("recovery DTBO FDT not found after ramdisk")
+    overlay_size, overlay_props = parse_fdt_properties(blob[overlay_offset:])
+
+    base_symbols = {
+        name for (path, name) in base_props if path == "/__symbols__"
+    }
+    overlay_fixups = {
+        name for (path, name) in overlay_props if path == "/__fixups__"
+    }
+    if not base_symbols or not overlay_fixups:
+        raise ValueError("base FDT symbols or DTBO external fixups are missing")
+    missing = sorted(overlay_fixups - base_symbols)
+    if missing:
+        raise ValueError("unresolved DTBO external fixups: " + ", ".join(missing))
+
+    compatibles = {
+        item.decode("utf-8", "replace")
+        for (path, name), value in overlay_props.items()
+        if name == "compatible"
+        for item in value.split(b"\0")
+        if item
+    }
+    required_compatibles = {
+        "mediatek,auo_wuxga_incell_dsi",
+        "mediatek,kd_wuxga_incell_dsi",
+        "mediatek,cap_touch",
+        "novatek,NVT-ts",
+    }
+    missing_compatibles = sorted(required_compatibles - compatibles)
+    if missing_compatibles:
+        raise ValueError(
+            "DTBO panel/touch compatibles missing: " + ", ".join(missing_compatibles)
+        )
+    return len(base_symbols), len(overlay_fixups), overlay_size
 
 
 def main():
@@ -248,6 +368,15 @@ def main():
             raise SystemExit("FAIL: androidboot.hardware=mt8168 missing from boot image command line")
         if not re.search(r"(?:^|\s)androidboot.selinux=permissive(?:\s|$)", boot_cmdline):
             raise SystemExit("FAIL: recovery SELinux permissive boot argument missing")
+        if not re.search(r"(?:^|\s)androidboot.dtbo_idx=0(?:\s|$)", boot_cmdline):
+            raise SystemExit("FAIL: expected androidboot.dtbo_idx=0 selection missing")
+        try:
+            base_symbol_count, fixup_count, overlay_size = audit_embedded_dtbo(
+                blob, page_size, kernel_size, ramdisk_end
+            )
+        except (ValueError, struct.error, zlib.error) as exc:
+            raise SystemExit(f"FAIL: embedded base-FDT/DTBO audit failed: {exc}") from exc
+
 
         vendor_manifest = (root / "vendor/manifest.xml").read_text(errors="replace")
         for hal in ("android.hardware.keymaster", "android.hardware.gatekeeper"):
@@ -319,6 +448,7 @@ def main():
     )
     print("PASS: MTK HAL closure, HIDL/VINTF, init imports, ADB path, TrustZone rule and boot properties present")
     print("PASS: /factory autoformat absent from recovery fstabs and not wipeable/formattable in TWRP fstab")
+    print(f"PASS: embedded DTBO fixups resolved: {fixup_count}/{fixup_count}; base symbols={base_symbol_count}; overlay bytes={overlay_size}")
 
 
 if __name__ == "__main__":
