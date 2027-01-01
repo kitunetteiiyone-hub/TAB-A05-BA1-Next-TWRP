@@ -460,7 +460,10 @@ def parse_fdt_properties(data):
             value = structure[pos:pos + length]
             pos = align(pos + length, 4)
             path = "/" + "/".join(part for part in stack if part)
-            props[(path, name)] = value
+            key = (path, name)
+            if key in props:
+                raise ValueError(f"duplicate FDT property {name!r} at {path}")
+            props[key] = value
         elif token == 4:  # FDT_NOP
             continue
         elif token == 9:  # FDT_END
