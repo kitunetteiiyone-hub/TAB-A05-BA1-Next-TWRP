@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import struct
 
-from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
+from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, resolve_elf_dependency_graph, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
 
 
 def align4(value):
@@ -529,6 +529,70 @@ def fdt_node_property(value=b"demo\0"):
     structure += b"\0" * ((-len(value)) % 4)
     structure += struct.pack(">II", 2, 9)
     return structure
+
+
+class ElfDependencyGraphTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for rel in ("sbin/app", "sbin/liba.so", "vendor/lib64/libb.so"):
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"fixture")
+        self.entries = {
+            "sbin/app": 0,
+            "sbin/liba.so": 0,
+            "vendor/lib64/libb.so": 0,
+        }
+
+    def reader(self, mapping):
+        def read(path):
+            return mapping.get(path.relative_to(self.root).as_posix())
+        return read
+
+    def test_recursive_dependencies_resolve_in_search_order(self):
+        info = self.reader({
+            "sbin/app": (["liba.so"], None),
+            "sbin/liba.so": (["libb.so"], "liba.so"),
+            "vendor/lib64/libb.so": ([], "libb.so"),
+        })
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin", "vendor/lib64"], info
+        )
+        self.assertEqual(visited, {"sbin/app", "sbin/liba.so", "vendor/lib64/libb.so"})
+        self.assertEqual(missing, [])
+        self.assertEqual(unreadable, [])
+
+    def test_missing_dependency_is_reported_as_edge(self):
+        info = self.reader({"sbin/app": (["libmissing.so"], None)})
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], info
+        )
+        self.assertEqual(visited, {"sbin/app"})
+        self.assertEqual(missing, [("sbin/app", "libmissing.so")])
+        self.assertEqual(unreadable, [])
+
+    def test_unreadable_start_elf_is_reported(self):
+        info = self.reader({})
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], info
+        )
+        self.assertEqual(visited, {"sbin/app"})
+        self.assertEqual(unreadable, ["sbin/app"])
+        self.assertEqual(missing, [])
+
+    def test_dependency_cycles_terminate(self):
+        info = self.reader({
+            "sbin/app": (["liba.so"], None),
+            "sbin/liba.so": (["app"], "liba.so"),
+        })
+        visited, missing, unreadable = resolve_elf_dependency_graph(
+            self.entries, self.root, ["sbin/app"], ["sbin"], info
+        )
+        self.assertEqual(visited, {"sbin/app", "sbin/liba.so"})
+        self.assertEqual(missing, [])
+        self.assertEqual(unreadable, [])
 
 
 class AndroidBootHeaderTests(unittest.TestCase):
