@@ -585,7 +585,7 @@ class ElfDependencyGraphTests(unittest.TestCase):
     def test_search_directory_order_is_preserved(self):
         (self.root / "vendor/lib64/liba.so").parent.mkdir(parents=True, exist_ok=True)
         (self.root / "vendor/lib64/liba.so").write_bytes(b"second")
-        self.entries.add("vendor/lib64/liba.so")
+        self.entries["vendor/lib64/liba.so"] = 0
         info = self.reader({
             "sbin/app": (["liba.so"], None),
             "sbin/liba.so": ([], "liba.so"),
