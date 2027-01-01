@@ -64,3 +64,38 @@ These observations were collected from the running Android system through read-o
 ## Next useful development task
 
 Correlate the exact stock kernel/device-tree panel selection and the recovery DTBO's AUO/KD alternatives with additional read-only source/artifact evidence. Do not choose a panel variant solely from the Android logical display dimensions. Preserve both candidates until the physical variant is established.
+
+
+## Recovery image layout and embedded panel DTBO inspection — 2027-01-01
+
+The successful CI #51 artifact was downloaded and inspected as a static file. No image was booted or written to the tablet.
+
+### Android boot-image segment accounting
+
+- Image size: 16,777,216 bytes (16 MiB); SHA-256: `b0fa12bf129c86a38ac878c2216027505a53d42175aaf85ea0a5b4b196429a56`.
+- Android boot-image page size: 2,048 bytes.
+- Kernel segment: 8,381,098 bytes, starting at offset 2,048.
+- LZMA ramdisk segment: 8,176,053 bytes, starting at offset 8,384,512 and ending at offset 16,560,565.
+- The embedded recovery DTBO FDT begins at offset 16,562,240; the embedded FDT total size is 101,453 bytes. The source `prebuilt/dtbo.img` is 101,517 bytes (the image contains the FDT payload with its boot-image placement/alignment context).
+- The image has 216,651 bytes after the end of the ramdisk segment. The image still exactly fills the configured 16 MiB partition capacity; the padding/DTBO area is not spare capacity for a larger image.
+
+### Ramdisk size profile
+
+- LZMA ramdisk payload: 8,176,053 bytes; decompressed newc CPIO: 40,330,752 bytes.
+- CPIO inventory: 507 entries, including 281 regular files; summed regular-file payload: 40,262,855 bytes.
+- Largest regular files by uncompressed payload include `sbin/libclang_rt.ubsan_standalone-aarch64-android.so` (2,924,944 bytes), `init` (2,146,568), `sbin/adbd` (1,760,792), `sbin/linker64` (1,742,480), `sbin/charger` (1,487,680), `sbin/libcrypto.so` (1,190,792), and `sbin/libc.so` (1,126,600).
+- The `sbin` tree accounts for 33,881,853 bytes of regular-file payload. These are uncompressed CPIO sizes, not the marginal compressed-image savings obtainable by deleting a file.
+- The large UBSan runtime is a size-review candidate only. Do not remove it without tracing its link/runtime dependencies and confirming the build remains correct; this inspection alone does not establish that it is unused.
+
+### Embedded recovery DTBO panel candidates
+
+- The exact DTBO embedded in the CI #51 image contains both `mediatek,auo_wuxga_incell_dsi` under `/fragment@0/__overlay__/panel@0` and `mediatek,kd_wuxga_incell_dsi` under `/fragment@0/__overlay__/panel@1`.
+- Both nodes are defined in the same overlay fragment. Their presence confirms that this recovery DTBO carries both panel candidate descriptions; it does not identify which panel is physically fitted or establish which panel driver will bind at runtime.
+- The embedded base FDT and DTBO passed the existing static external-fixup audit (44 fixups resolved against 186 base symbols). This validates structural symbol resolution only, not panel selection, overlay application by the bootloader, or display operation.
+- The exact physical AUO-versus-KD module remains unresolved. Preserve both candidates; do not choose or remove one based only on this DTBO inspection.
+
+### Evidence classification and next static check
+
+- CI #51 image segment sizes, hashes, ramdisk inventory and panel-node strings: directly verified from the downloaded build artifact.
+- Physical panel variant and recovery display operation: unverified.
+- Next useful source-only check: inspect the matching kernel panel driver and its probe/selection logic for these two compatible strings, then correlate any available stock runtime log/property evidence. Do not infer physical selection from compatible-string presence alone.
