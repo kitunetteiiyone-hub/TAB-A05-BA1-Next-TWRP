@@ -92,7 +92,7 @@ class NewcExtractorTests(unittest.TestCase):
         self.assert_rejected(archive(record("/outside")), "unsafe CPIO path")
 
     def test_embedded_nul_in_name_rejected(self):
-        self.assert_rejected(archive(record("safe\\0alias")), "embedded NUL")
+        self.assert_rejected(archive(record("safe" + chr(0) + "alias")), "embedded NUL")
 
     def test_repeated_separator_path_rejected(self):
         self.assert_rejected(archive(record("etc//config")), "unsafe CPIO path")
