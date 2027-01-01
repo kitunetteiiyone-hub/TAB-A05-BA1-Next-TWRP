@@ -289,7 +289,7 @@ class InitImportValidationTests(unittest.TestCase):
 
 class MtkInitValidationTests(unittest.TestCase):
     def setUp(self):
-        self.valid = "\\n".join((
+        self.valid = "\n".join((
             "symlink /vendor/manifest.xml /system_root/system/manifest.xml",
             "on property:init.svc.hwservicemanager=running && property:crypto.ready=1",
             "start hwservicemanager",
@@ -320,7 +320,7 @@ class MtkInitValidationTests(unittest.TestCase):
 
     def test_qualcomm_trigger_is_rejected(self):
         errors = validate_mtk_init_config(
-            self.valid + "\\nvendor.sys.listeners.registered"
+            self.valid + "\nvendor.sys.listeners.registered"
         )
         self.assertIn("Qualcomm TEE-listener trigger remains in the MTK init file", errors)
 
