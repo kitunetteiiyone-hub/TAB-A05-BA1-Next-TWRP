@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc, validate_service_config
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_init_imports, validate_service_config
 
 
 def align4(value):
@@ -233,6 +233,58 @@ class InitServiceValidationTests(unittest.TestCase):
         stanza = extract_service_stanza(lines, "keymaster-3-0", "/sbin/keymaster")
         self.assertIn("# keep this comment", stanza)
         self.assertIn("\n\n", stanza)
+
+
+class InitImportValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.expected = (
+            "/init.recovery.usb.rc",
+            "/init.recovery.${ro.hardware}.rc",
+        )
+        self.entries = {
+            "init.recovery.usb.rc": 0,
+            "init.recovery.mt8168.rc": 0,
+        }
+
+    def test_all_imports_and_targets_resolve(self):
+        main_init = (
+            "import /init.recovery.usb.rc\\n"
+            "import /init.recovery.${ro.hardware}.rc\\n"
+        )
+        self.assertEqual(
+            validate_init_imports(main_init, self.expected, self.entries, "mt8168"),
+            [],
+        )
+
+    def test_missing_import_directive_is_reported(self):
+        errors = validate_init_imports(
+            "import /init.recovery.usb.rc",
+            self.expected,
+            self.entries,
+            "mt8168",
+        )
+        self.assertIn("missing init import: /init.recovery.${ro.hardware}.rc", errors)
+
+    def test_missing_import_target_is_reported(self):
+        entries = {"init.recovery.usb.rc": 0}
+        main_init = (
+            "import /init.recovery.usb.rc\\n"
+            "import /init.recovery.${ro.hardware}.rc"
+        )
+        errors = validate_init_imports(main_init, self.expected, entries, "mt8168")
+        self.assertIn("init import target missing from ramdisk: init.recovery.mt8168.rc", errors)
+
+    def test_stale_import_is_reported(self):
+        main_init = (
+            "import /init.recovery.usb.rc\\n"
+            "import /init.recovery.${ro.hardware}.rc\\n"
+            "import /init.recovery.logd.rc"
+        )
+        errors = validate_init_imports(
+            main_init, self.expected, self.entries, "mt8168",
+            ("/init.recovery.logd.rc",),
+        )
+        self.assertIn("stale optional init import remains: /init.recovery.logd.rc", errors)
 
 
 if __name__ == "__main__":
