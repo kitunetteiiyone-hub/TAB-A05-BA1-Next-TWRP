@@ -111,8 +111,7 @@ class NewcExtractorTests(unittest.TestCase):
 
 
     def test_truncated_header_rejected(self):
-        with self.assertRaisesRegex(ValueError, "truncated CPIO header"):
-            unpack_newc(b"070701", Path(tempfile.mkdtemp()))
+        self.assert_rejected(b"070701", "truncated CPIO header")
 
     def test_invalid_hex_field_rejected(self):
         data = bytearray(archive(record("file")))
