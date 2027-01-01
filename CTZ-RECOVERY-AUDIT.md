@@ -475,3 +475,37 @@
 - [ ] Keep attestation support separate from the FDE-decryption acceptance criteria; verify FDE operations independently through a safe runtime test.
 
 - 2027-01-01: Found a missing dynamically loaded helper specific to the Keymaster attestation/DRM-keybox path. Classified as a likely optional attestation limitation, not a confirmed FDE blocker. No image or tablet state was changed.
+
+
+## Static audit — TWRP vold fallback and MTK service separation (2027-01-01)
+
+### Service-fragment cross-check
+- [x] Read all three imported generic vold-decrypt service fragments and the device-specific MT8168 init file.
+- The generic fragments define `sys_vold`, `sys_hwservicemanager`, `sys_servicemanager`, and `ven_keymaster-3-0`. These names are distinct from the device-specific `hwservicemanager`, `servicemanager`, `keymaster-3-0`, and `gatekeeper-1-0` service names.
+- The generic vold-decrypt services are declared `disabled`; no matching explicit `start sys_vold`, `start sys_hwservicemanager`, or `start ven_keymaster-3-0` was found in the inspected device-specific init file.
+- `BoardConfig.mk` enables `TW_INCLUDE_CRYPTO := true` but does not define `TW_CRYPTO_USE_SYSTEM_VOLD`. TeamWin Android 9 only compiles its system-vold fallback path when that macro is defined. Therefore, the imported generic service fragments are present in the init parse tree, but this build is not configured to invoke the TWRP system-vold fallback from its crypto path.
+- Disposition: no service-name collision was found. The generic disabled service stanzas are not evidence that two competing Keymaster/HwServiceManager instances will automatically start. Keep the device-specific MTK HAL path as the intended FDE path; runtime operation is still unverified.
+- Source cross-check: TeamWin Android 9 `partitionmanager.cpp` gates the system-vold fallback under `TW_CRYPTO_USE_SYSTEM_VOLD`; the corresponding code invokes `vold_decrypt()` only after the direct cryptfs password attempt fails.
+
+### Android 9 init trigger semantics
+- [x] Compared the combined property trigger with the Android 9 init documentation/source.
+- Android 9 supports actions with multiple property triggers joined by `&&`. A property-trigger action is checked during initial boot after the `boot` event completes, and is re-evaluated when either watched property changes while the other already matches.
+- The current MTK init sequence starts `hwservicemanager` and sets `crypto.ready=1` in its `on init` action. The combined trigger waits for `init.svc.hwservicemanager=running` and `crypto.ready=1`; either ordering of those two property updates can satisfy it.
+- Disposition: the trigger syntax and property-observation logic are valid for Android 9. This does not prove that the service binaries start successfully, that HIDL registration succeeds, or that the TEE responds.
+
+### TrustZone node permissions
+- [x] Confirmed the recovery ramdisk contains `ueventd.mt8168.rc` with `/dev/trustzone 0660 system drmrpc`.
+- No explicit `/dev/tzmem` override exists in that file. Android ueventd defaults device nodes to root:root mode 0600 when no matching rule applies; the Keymaster and Gatekeeper init services run as root. The actual creation and accessibility of `/dev/tzmem` still depend on the exact kernel driver's uevent behavior and must be verified on-device or from the matching kernel source.
+- The available device tree uses a prebuilt kernel, and its source-level driver behavior has not yet been tied conclusively to the installed 4.14.87 kernel. Do not add a speculative permission rule without evidence that the node exists and needs it.
+
+### Current disposition
+- [x] Confirmed no generic-vs-MTK init service-name collision in the imported fragments.
+- [x] Confirmed system-vold fallback is not enabled by the current BoardConfig macro settings.
+- [x] Confirmed Android 9 supports the current combined property trigger.
+- [x] Confirmed an explicit TrustZone node permission rule is packaged.
+- [ ] Verify actual ueventd selection of the MT8168 rule and creation/access of TrustZone device nodes.
+- [ ] Verify Keymaster/Gatekeeper process startup and HIDL registration at runtime.
+- [ ] Verify FDE password processing and successful /data mount on the exact tablet.
+- [ ] Complete remaining init-import, compiled policy, display/touch, and boot-path checks.
+
+- 2027-01-01: Source-level crypto service separation and Android 9 init trigger semantics checked. No source change was justified; no device-side operation was performed.
