@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status (2027-01-01; latest successful build #51):** CI run #51 succeeded on commit `a65a85027f742961b58e036e1ce7d4c67ab9099f`. The generated `recovery.img` is 16,777,216 bytes (exactly 16 MiB; no spare partition margin), SHA-256 `b0fa12bf129c86a38ac878c2216027505a53d42175aaf85ea0a5b4b196429a56`. The downloaded artifact ZIP is 16,675,933 bytes, SHA-256 `82db8678891813d0555660c63069447f8f3bb330217f47b1eae7251b4fa2ff13`; its embedded image checksum was independently recomputed and matched `recovery.sha256`. The build log reports successful completion in 14:14 and contains 29 compiler/toolchain warning lines, with no `error:`, `fatal error:`, `FAILED:`, or `ninja: error` matches. CI completed source/device-tree validation, recovery build, image validation, ramdisk/crypto static audit, and artifact upload. Artifact ID `18400750293` is retained until 2027-01-15 12:07:57 UTC. This validates the build and configured static checks only; runtime DTBO application, physical panel/touch selection, TEE/HAL behavior, display/touch/USB operation and FDE decryption remain unverified. No real-device boot or partition write has been performed. The image exactly fills the reported 16 MiB recovery partition, so there is no size headroom for additions.
+> **Current status (2027-01-02; latest confirmed successful build #59):** CI run #59 completed successfully on commit `8abf7bf098a9fbeb2db3accf98ad74dfdb4ac96c` (run ID `53138784350`; all 18 main job steps succeeded). The generated `recovery.img` is 16,777,216 bytes (exactly 16 MiB; no spare partition margin), SHA-256 `d02d5661047d06bdfeae129bde2ece9b54cf75cd8e8d0588862c29df12f8f947`. Artifact ZIP ID `18401925949` (16,678,049 bytes; SHA-256 `c387b3e7ecb40277ca1cd99f5f9686974a42594931a3a575b28ed5c1041beebb`) is retained until 2027-01-15 12:41:37 UTC. The README records 507 ramdisk entries, 85 recursive ELF objects, MTK HAL/HIDL/VINTF/init/ADB/TrustZone static checks, `/factory` protection, and all 44/44 DTBO external fixups resolved against 186 base-FDT symbols. This confirms the CI build and static audit only. No real-device recovery boot, recovery flash, bootloader unlock, root, display/touch/USB recovery validation, TEE runtime test, or `/data` decryption test has been completed. The bootloader is still reported locked and secure, no safe verified non-writing boot route is established, and the image exactly fills the reported 16 MiB recovery partition.
 
 ## Device facts established
 
@@ -847,3 +847,19 @@ These are configuration corrections supported by the stock runtime output and th
 - Artifact expiry: 2027-01-15 11:00:23 UTC.
 - Audit output: 507 ramdisk entries, 85 recursive ELF objects; MTK HAL closure, HIDL/VINTF, init imports, ADB path, TrustZone rule and boot properties present; `/factory` is not autoformatted and is not wipeable/formattable in the TWRP fstab; all 44 DTBO external fixups resolve against 186 base symbols.
 - Interpretation: this is another successful reproducible CI build and static audit. It does not establish that the image boots on the tablet or that any hardware/TEE/decryption function works at runtime.
+
+
+## Read-only device checkpoint after Benesse app removal (2027-01-02)
+
+A subsequent normal-Android ADB session confirmed the following without changing partition or boot state:
+
+- `adb shell id` reported `uid=2000(shell)` and SELinux context `u:r:shell:s0`; no root identity was obtained.
+- Boot properties were `ro.boot.flash.locked=1`, `ro.boot.verifiedbootstate=green`, and `ro.boot.vbmeta.device_state=locked`.
+- `ro.build.system_root_image=true`.
+- The exposed by-name partition map includes `system -> /dev/block/mmcblk0p28`, `vendor -> /dev/block/mmcblk0p29`, `recovery -> /dev/block/mmcblk0p15`, and `userdata -> /dev/block/mmcblk0p32`. No separate `product` by-name entry appeared in either `/dev/block/by-name` or `/dev/block/platform/bootdevice/by-name`.
+- The filtered `/proc/mounts` output showed `/vendor` mounted read-only from `/dev/block/dm-1`. The command filtered for exact mountpoints `/system`, `/system_root`, `/product`, and `/vendor`; because the root mount `/` was not included in that filter, the output does **not** establish the full system-as-root mount topology. A complete unfiltered mount table and `df`/canonical-path inspection are still needed before describing where `/system/product` is mounted.
+- The user-0 package query showed `com.rosan.dhizuku`, `com.android.launcher3`, and `com.saradabar.cpadcustomizetool`; no `jp.co.benesse.*` package appeared. `com.panasonic.sanyo.ts.touchpanelfwupdate` remains and is a Panasonic package, not classified as Benesse.
+- Dhizuku remains Device Owner for user 0. The default HOME resolver remains `com.android.launcher3/.Launcher`.
+- The DchaService APK still exists at `/system/product/priv-app/DchaService/DchaService.apk` (78,327 bytes), even though it has been removed for user 0.
+
+These observations confirm the normal Android-side package state and security properties only. They do not establish a writable system/product mount, root access, a bootloader-unlock route, a safe temporary recovery boot path, or permission to write any partition. Do not attempt recovery flashing or system/product modification based on this checkpoint.
