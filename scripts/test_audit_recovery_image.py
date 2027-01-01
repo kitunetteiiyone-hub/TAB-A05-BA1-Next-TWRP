@@ -756,9 +756,9 @@ class FdtParserTests(unittest.TestCase):
             parse_fdt_properties(make_fdt(structure))
 
     def test_multiple_root_nodes_rejected(self):
-        structure = struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure = struct.pack(">I", 1) + bytes(4)
         structure += struct.pack(">I", 2)
-        structure += struct.pack(">I", 1) + b"\\0\\0\\0\\0"
+        structure += struct.pack(">I", 1) + bytes(4)
         structure += struct.pack(">II", 2, 9)
         with self.assertRaisesRegex(ValueError, "multiple FDT root nodes"):
             parse_fdt_properties(make_fdt(structure))
