@@ -11,7 +11,7 @@
 - Bootloader reports `unlocked: no` and `secure: yes`
 - `/data`: ext4 FDE; successful TWRP decryption/mount is not yet established
 - Work branch: `work/ctz-0101000-twrp-safety`
-- Latest successfully built image commit: `a65a85027f742961b58e036e1ce7d4c67ab9099f` (CI run #51). Earlier CI runs listed below are historical.
+- Latest successfully built image commit: `8abf7bf098a9fbeb2db3accf98ad74dfdb4ac96c` (CI run #59; run ID `53138784350`). Earlier CI runs listed below are historical.
 
 ## CI build #3
 
