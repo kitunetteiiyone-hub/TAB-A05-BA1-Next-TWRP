@@ -113,6 +113,18 @@ def main():
                 "FAIL: required ramdisk entries missing: " + ", ".join(missing)
             )
 
+        init_rc = (root / "init.recovery.mt8168.rc").read_text(errors="replace")
+        expected_trigger = (
+            "on property:init.svc.hwservicemanager=running && property:crypto.ready=1"
+        )
+        if expected_trigger not in init_rc:
+            raise SystemExit("FAIL: Keymaster services lack the hwservicemanager/crypto.ready trigger")
+        if "vendor.sys.listeners.registered" in init_rc:
+            raise SystemExit("FAIL: Qualcomm TEE-listener trigger remains in the MTK init file")
+        for service in ("start keymaster-3-0", "start gatekeeper-1-0", "start servicemanager"):
+            if service not in init_rc:
+                raise SystemExit(f"FAIL: missing service start command: {service}")
+
         config = (root / "sbin/ld.config.txt").read_text(errors="replace")
         if "namespace.default.search.paths  = /sbin" not in config:
             raise SystemExit("FAIL: linker config does not search /sbin")
