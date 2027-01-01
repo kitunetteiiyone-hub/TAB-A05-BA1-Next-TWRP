@@ -180,6 +180,24 @@ def validate_init_imports(main_init, expected_imports, entries, hardware, stale_
     return errors
 
 
+
+def validate_mtk_init_config(init_rc):
+    """Return errors for MTK VINTF handoff and crypto-service readiness wiring."""
+    errors = []
+    required = (
+        "symlink /vendor/manifest.xml /system_root/system/manifest.xml",
+        "on property:init.svc.hwservicemanager=running && property:crypto.ready=1",
+        "start hwservicemanager",
+        "setprop crypto.ready 1",
+    )
+    for fragment in required:
+        if fragment not in init_rc:
+            errors.append(f"MTK init configuration missing: {fragment}")
+    if "vendor.sys.listeners.registered" in init_rc:
+        errors.append("Qualcomm TEE-listener trigger remains in the MTK init file")
+    return errors
+
+
 def validate_service_config(lines, service_specs, required_starts):
     """Return human-readable init service configuration errors."""
     errors = []
@@ -430,17 +448,9 @@ def main():
             raise SystemExit("FAIL: recovery ADB USB startup trigger missing")
 
         init_rc = (root / "init.recovery.mt8168.rc").read_text(errors="replace")
-        if "symlink /vendor/manifest.xml /system_root/system/manifest.xml" not in init_rc:
-            raise SystemExit("FAIL: MTK init does not hand off the vendor VINTF manifest")
-        expected_trigger = (
-            "on property:init.svc.hwservicemanager=running && property:crypto.ready=1"
-        )
-        if expected_trigger not in init_rc:
-            raise SystemExit("FAIL: Keymaster services lack the hwservicemanager/crypto.ready trigger")
-        if "vendor.sys.listeners.registered" in init_rc:
-            raise SystemExit("FAIL: Qualcomm TEE-listener trigger remains in the MTK init file")
-        if "start hwservicemanager" not in init_rc or "setprop crypto.ready 1" not in init_rc:
-            raise SystemExit("FAIL: MTK init does not start hwservicemanager and publish crypto readiness")
+        mtk_init_errors = validate_mtk_init_config(init_rc)
+        if mtk_init_errors:
+            raise SystemExit("FAIL: " + "; ".join(mtk_init_errors))
         service_specs = {
             "hwservicemanager": "/sbin/hwservicemanager",
             "servicemanager": "/sbin/servicemanager",
