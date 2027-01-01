@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import struct
 
-from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, resolve_elf_dependency_graph, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports
+from audit_recovery_image import parse_android_boot_header, extract_service_stanza, unpack_newc, resolve_elf_dependency_graph, validate_android_factory_fstab, parse_fdt_properties, validate_init_imports, validate_mtk_init_config, validate_recovery_properties, validate_recovery_service_config, validate_service_config, validate_twrp_factory_fstab, validate_usb_init_config, validate_vold_imports, validate_dtbo_links
 
 
 def align4(value):
@@ -626,6 +626,37 @@ class AndroidBootHeaderTests(unittest.TestCase):
         blob = bytearray(self.make_image(4099))
         with self.assertRaisesRegex(ValueError, "ramdisk segment exceeds image bounds"):
             parse_android_boot_header(bytes(blob))
+
+
+class DtboLinkValidationTests(unittest.TestCase):
+    def test_all_required_links_and_compatibles_pass(self):
+        base = {("/__symbols__", "lcd0"): b"/lcd@0"}
+        required = (
+            "mediatek,auo_wuxga_incell_dsi",
+            "mediatek,kd_wuxga_incell_dsi",
+            "mediatek,cap_touch",
+            "novatek,NVT-ts",
+        )
+        overlay = {("/__fixups__", "lcd0"): b"/fragment@0:target:0"}
+        overlay[("/panel", "compatible")] = b"\\0".join(x.encode() for x in required) + b"\\0"
+        self.assertEqual(validate_dtbo_links(base, overlay), (1, 1))
+
+    def test_unresolved_fixup_is_rejected(self):
+        base = {("/__symbols__", "lcd0"): b"/lcd@0"}
+        overlay = {("/__fixups__", "missing"): b"/fragment@0"}
+        with self.assertRaisesRegex(ValueError, "unresolved DTBO external fixups"):
+            validate_dtbo_links(base, overlay)
+
+    def test_missing_compatible_is_rejected(self):
+        base = {("/__symbols__", "lcd0"): b"/lcd@0"}
+        overlay = {("/__fixups__", "lcd0"): b"/fragment@0"}
+        overlay[("/panel", "compatible")] = b"mediatek,auo_wuxga_incell_dsi\\0"
+        with self.assertRaisesRegex(ValueError, "DTBO panel/touch compatibles missing"):
+            validate_dtbo_links(base, overlay)
+
+    def test_empty_symbol_or_fixup_tables_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "base FDT symbols or DTBO external fixups"):
+            validate_dtbo_links({}, {("/__fixups__", "lcd0"): b"x"})
 
 
 class FdtParserTests(unittest.TestCase):
