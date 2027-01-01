@@ -1,6 +1,6 @@
 # CTZ Recovery Audit — TAB-A05-BA1 / 01.01.000
 
-> **Current status:** CI build succeeded. The first two static inspection passes have found no confirmed boot-stopping defect, but several configuration risks remain. No real-device boot, flash, root, or data-decryption test has been performed.
+> **Current status (2027-01-01):** CI build #19 succeeded for commit `eea9adaf595f16b4c0c8d5b709424db53f068a94`. Follow-up static audits have parsed the prebuilt DT table and overlay fixups and inventoried recovery init/fstab paths. No confirmed boot-stopping defect has been established, but exact board-to-overlay matching, factory-fstab consumer behavior, and all runtime behavior remain unverified. No real-device boot, flash, root, or data-decryption test has been performed.
 
 ## Device facts established
 
@@ -55,11 +55,12 @@
 - [x] Inspect TWRP fstab, MTP exclusion markers, core executable architecture and service paths
 
 ### Pending
-- [ ] Resolve factory partition autoformat / wipe exposure before any device test
+- [ ] Resolve whether the Android fstab `/factory` `autoformat` flag can be reached by any recovery startup consumer; retain a no-write policy until resolved
 - [ ] Confirm missing init imports are harmless or correct the imports
 - [ ] Audit remaining ramdisk init services, permissions, SELinux contexts and required binaries
 - [ ] Decide whether to remove or retain dormant MTP init hooks, then rebuild only if justified
-- [ ] Complete device-tree / DTBO compatibility cross-check
+- [x] Parse DT table header, sole entry metadata, FDT structure, overlay fragment count and external/local fixup inventory
+- [ ] Confirm the overlay's referenced symbols and selected panel/touch nodes against a trusted stock base FDT and actual hardware
 - [ ] Establish whether a documented, evidence-backed bootloader unlock or temporary-boot path exists
 - [ ] Only if a genuinely non-writing boot path is available, consider a temporary boot test
 - [ ] Verify display, touch, ADB and partition detection on-device
