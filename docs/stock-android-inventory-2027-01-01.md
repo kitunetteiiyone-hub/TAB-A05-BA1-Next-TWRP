@@ -104,6 +104,29 @@ The APK path establishes that this is a preinstalled privileged system package, 
 
 The CPad Customize Tool displayed options for System UI normal/study mode and navigation-bar visibility. Selecting the tool from the HOME chooser opened its settings screen, not a generic launcher desktop.
 
+### USB enumeration and ADB visibility (2027-01-02 00:15 JST)
+
+The user ran `ioreg -p IOUSB -w 0 -l` and reported the following device-level properties:
+- USB product string: `TAB-A05-BA1`
+- USB vendor string: `PANASONIC`
+- `idVendor=3725` decimal = `0x0E8D`
+- `idProduct=8200` decimal = `0x2008`
+- `bDeviceClass=0`
+- `bDeviceSubClass=0`
+- `bDeviceProtocol=0`
+- `bNumConfigurations=1`
+
+macOS IORegistry showed the TAB-A05-BA1 under its USB 2.0 hub as an active `IOUSBHostDevice`, so physical USB enumeration is observed. In the same session, `adb version` returned Android Debug Bridge 1.0.41, version 37.0.3-16887417, installed at `/opt/homebrew/bin/adb`; `adb devices -l` returned an empty list.
+
+The decimal USB IDs convert to VID:PID `0E8D:2008`. Debian's Android USB rules classify MediaTek `0E8D:2008` as an MTP-only configuration, while listing `0E8D:200A` as MTP+CDC+ADB and `0E8D:201D` as MTP+ADB. This is external generic device-rule evidence, not a model-specific TAB-A05-BA1 specification. It is consistent with the current device exposing a USB configuration without an ADB interface, and is a strong lead for the missing ADB enumeration, but is not conclusive on its own.
+
+Earlier device inventory (2027-01-01 23:43 JST) recorded `global.adb_enabled=1`; that value is a snapshot from an earlier session and does not prove the ADB USB interface is currently being exposed. No changes to tablet settings were performed during this USB check.
+
+Next safe checks:
+- Inspect the full IORegistry subtree for TAB-A05-BA1 to determine which USB interfaces macOS sees.
+- Check the tablet's ordinary USB notification and Developer Options UI to see whether USB debugging remains enabled and which USB mode is active.
+- Do not install drivers on macOS or modify device USB configuration based only on the generic VID/PID rule; first confirm the interface descriptors and tablet UI state.
+
 ## Web and files
 
 - AOSP browser package: `com.android.browser`
