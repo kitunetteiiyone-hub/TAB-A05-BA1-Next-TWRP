@@ -84,6 +84,24 @@ Both the resumed activity and focused application/window identified `com.android
 
 Thus, the currently visible 「スタート」 screen is being presented while Launcher3's own Launcher Activity is resumed and focused; no separate Benesse Activity was shown as the foreground activity in this snapshot. The exact degree of vendor customization of the Launcher3 UI is not yet known.
 
+### Launcher3 APK metadata (2027-01-02)
+
+The user ran `pm path com.android.launcher3` and received:
+```
+package:/system/priv-app/MtkLauncher3QuickStep/MtkLauncher3QuickStep.apk
+```
+Package metadata from `dumpsys package com.android.launcher3`:
+- `codePath=/system/priv-app/MtkLauncher3QuickStep`
+- `resourcePath=/system/priv-app/MtkLauncher3QuickStep`
+- `versionCode=28`
+- `minSdk=28`
+- `targetSdk=28`
+- `versionName=9`
+- `firstInstallTime=2009-01-01 00:00:00`
+- `lastUpdateTime=2009-01-01 00:00:00`
+
+The APK path establishes that this is a preinstalled privileged system package, not an ordinary user-installed launcher. The `MtkLauncher3QuickStep` directory and APK name strongly suggest a MediaTek-specific Launcher3/QuickStep build, but the exact extent of vendor or Benesse changes is not determined by the path alone. The Android 9 SDK metadata is consistent with the tablet's Android 9 system. The 2009 install/update timestamps should be treated as package-manager metadata, not as reliable evidence of the actual installation date.
+
 The CPad Customize Tool displayed options for System UI normal/study mode and navigation-bar visibility. Selecting the tool from the HOME chooser opened its settings screen, not a generic launcher desktop.
 
 ## Web and files
@@ -111,14 +129,14 @@ These are recorded values only. Do not change settings merely because a value is
 
 1. Hardware resources are not immediately constrained by this snapshot: about 3.0 GB MemAvailable and about 11 GB free on `/data`.
 2. Google Play Store / GMS were not detected by the collector. Do not plan around Play Store availability.
-3. The existing AOSP Launcher3, browser, WebView, and DocumentsUI packages are present.
-4. HOME is confirmed to resolve to `com.android.launcher3/.Launcher` with `isDefault=true` after Quickstep was selected. While the Benesse 「スタート」 screen was visible, Launcher3's own Activity was the resumed and focused Activity. This demonstrates that the visible UI is presented through the Launcher3 Activity, but does not establish whether its layout/resources are vendor-customized.
+3. The existing Launcher3 package is confirmed at `/system/priv-app/MtkLauncher3QuickStep/MtkLauncher3QuickStep.apk`, with versionName 9 and SDK 28 metadata. It is a preinstalled privileged system package; whether its UI is specifically Benesse-customized remains unverified.
+4. HOME is confirmed to resolve to `com.android.launcher3/.Launcher` with `isDefault=true` after Quickstep was selected. While the Benesse 「スタート」 screen was visible, Launcher3's own Activity was the resumed and focused Activity.
 5. Security patch level is old (2021-11-05). Treat this as an offline/low-risk-use tablet unless supported updates or a modern browser/WebView are verified. Avoid entering sensitive account credentials until browser/WebView support and security are assessed.
 6. The CPad Customize Tool has broad settings/system-UI functions according to its public project documentation. For the reuse phase, inspect existing UI options without enabling device-owner, uninstall-blocking, persistent-ADB, or other privileged-management functions.
 
 ## Evidence labels
 
-- Runtime-observed: the Jan 1 inventory values and package names; Jan 2 package resolver outputs; HOME resolves to Launcher3 with `isDefault=true`; while 「スタート」 is visible, `com.android.launcher3/.Launcher` is the resumed and focused Activity.
+- Runtime-observed: the Jan 1 inventory values and package names; Jan 2 package resolver outputs; HOME resolves to Launcher3 with `isDefault=true`; while 「スタート」 is visible, `com.android.launcher3/.Launcher` is the resumed and focused Activity; Launcher3 APK path and package metadata as returned by ADB.
 - Source-derived: CPad Customize Tool's public documentation describes system UI/navigation and system settings customization, its built-in WebView browser, and learning/normal mode. Its CheckActivity is registered as a HOME-capable activity in the installed package dump.
-- Inferred: Quickstep is likely the user-visible label for Launcher3 because selecting it results in Launcher3 becoming the preferred HOME and the resumed Activity; the direct label-to-package mapping was not separately queried.
-- Unverified: how much the Launcher3 UI is vendor-customized; installed CPad Customize Tool version; WebView version/provider health; whether browser and installer can access the modern web; Play Store/GMS absence beyond the filter patterns.
+- Inferred: Quickstep is likely the user-visible label for this Launcher3/QuickStep package; the Mtk-prefixed path suggests a MediaTek-specific build. Neither observation proves that Benesse modified Launcher3's UI.
+- Unverified: exact UI/resource modifications in the installed Launcher3 APK; installed CPad Customize Tool version; WebView version/provider health; whether browser and installer can access the modern web; Play Store/GMS absence beyond the filter patterns.
