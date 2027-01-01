@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_recovery_image import extract_service_stanza, unpack_newc
+from audit_recovery_image import extract_service_stanza, unpack_newc, validate_service_config
 
 
 def align4(value):
@@ -153,6 +153,47 @@ class InitServiceStanzaTests(unittest.TestCase):
         self.assertIsNone(
             extract_service_stanza(["service other /sbin/other"], "wanted", "/sbin/wanted")
         )
+
+
+class InitServiceValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.specs = {
+            "hwservicemanager": "/sbin/hwservicemanager",
+            "keymaster-3-0": "/sbin/keymaster",
+        }
+        self.starts = ("start hwservicemanager", "start keymaster-3-0")
+        self.valid_lines = [
+            "service hwservicemanager /sbin/hwservicemanager",
+            "    seclabel u:r:recovery:s0",
+            "service keymaster-3-0 /sbin/keymaster",
+            "    seclabel u:r:recovery:s0",
+            "on boot",
+            "    start hwservicemanager",
+            "    start keymaster-3-0",
+        ]
+
+    def test_valid_service_configuration(self):
+        self.assertEqual(
+            validate_service_config(self.valid_lines, self.specs, self.starts),
+            [],
+        )
+
+    def test_missing_service_is_reported(self):
+        lines = [line for line in self.valid_lines if not line.startswith("service keymaster")]
+        lines = [line for line in lines if "seclabel" not in line or "hwservicemanager" in line]
+        errors = validate_service_config(lines, self.specs, self.starts)
+        self.assertIn("missing service declaration: keymaster-3-0", errors)
+
+    def test_wrong_service_label_is_reported(self):
+        lines = list(self.valid_lines)
+        lines[3] = "    seclabel u:r:init:s0"
+        errors = validate_service_config(lines, self.specs, self.starts)
+        self.assertIn("unexpected service label for keymaster-3-0", errors)
+
+    def test_missing_start_command_is_reported(self):
+        lines = [line for line in self.valid_lines if "start keymaster-3-0" not in line]
+        errors = validate_service_config(lines, self.specs, self.starts)
+        self.assertIn("missing service start command: start keymaster-3-0", errors)
 
 
 if __name__ == "__main__":
