@@ -1065,3 +1065,30 @@ The observed `dm-0` root mount, AVB 1.1 / locked / green properties, enforcing v
 ### Next read-only inspection
 
 Query exact values for `ro.vendor.rc`, `ro.hardware`, `ro.boot.init_rc`, and `ro.boot.fstab_suffix`; inspect `/system/etc/init/hw/init.rc`; inspect the relevant init.mt8168/meta/factory mount_all surrounding lines; and list the live device-tree nodes under `/proc/device-tree/firmware/android/fstab` and `/proc/device-tree/firmware/android/vbmeta` if readable. These checks should identify whether the device-tree fstab supplies the system root and whether AVB VBoot 2 is selected. No write, remount, or boot-state transition.
+
+## Init-stage and Device Tree access checkpoint (2027-01-02)
+
+A new read-only device query returned:
+
+- `ro.hardware=mt8168`.
+- `ro.vendor.rc`, `ro.boot.init_rc`, and `ro.boot.fstab_suffix` returned empty values.
+- `ro.boot.avb_version=1.1` remains set.
+- `/system/etc/init/hw/init.rc` does not exist at that exact path. The earlier top-level check also did not list `/init` or `/init.rc`; this does not identify the primary init script, which may be supplied from the boot ramdisk and is not necessarily retained at the same visible path after the system root is active.
+- `/vendor/etc/init/hw/init.mt8168.rc` has an `on fs` action that calls `mount_all /vendor/etc/fstab.mt8168`. Its nearby older direct system-to-/system mount command is commented out.
+- The same `mount_all` line in `init.mt8168.rc` uses no explicit rc import path. Since `ro.vendor.rc` is empty, the `${ro.vendor.rc}multi_init.rc` expression seen in the `meta_init.rc` and `factory_init.rc` variants resolves to `multi_init.rc`; those are separate factory/meta init scripts and are not established as the normal boot path.
+- The stock fstab still marks both `/` (system) and `/vendor` entries `recoveryonly`. Android 9 AOSP `fs_mgr_mount_all()` skips entries flagged `MF_RECOVERYONLY`, so the `on fs` mount_all action does not explain the already-mounted normal-boot root and vendor filesystems. It can still process other entries such as userdata/cache according to their flags.
+- Listing `/proc/device-tree/firmware/android/fstab` and `/proc/device-tree/firmware/android/vbmeta` returned `Permission denied`; no permission bypass was attempted.
+
+### AOSP Android 9 cross-check
+
+- Android 9 init documentation distinguishes devices that mount system/vendor in first stage from legacy devices. First-stage devices load `/system/etc/init`, `/vendor/etc/init`, and `/odm/etc/init` after the primary init configuration; legacy devices import `/init.${ro.hardware}.rc` and later load those directories during `mount_all`. It also notes explicit rc paths on `mount_all` are used for factory and other non-standard boot modes. Reference: https://android.googlesource.com/platform/system/core/+/android-9.0.0_r48/init/
+- The Android 9 `fs_mgr_mount_all()` implementation skips entries flagged `MF_RECOVERYONLY`. Reference: https://android.googlesource.com/platform/system/core/+/c8183af/fs_mgr/fs_mgr.c
+
+### Updated assessment
+
+The live root is confirmed as dm-0. The `on fs` vendor `mount_all` call cannot be the operation that mounts the root or vendor entries from this fstab during normal boot, because both are marked `recoveryonly`. The evidence therefore favors an earlier mount mechanism for system/root and vendor. Device Tree first-stage mounting is a plausible explanation and is consistent with Android 9 architecture, but the actual Device Tree fstab could not be read, and the primary init file/path has not been identified. This remains an evidence-backed working hypothesis, not a confirmed device-specific boot trace.
+
+### Next read-only step
+
+Do not repeat the blocked `/proc/device-tree/firmware/android/*` reads. Check whether the alternate kernel-exported path `/sys/firmware/devicetree/base/firmware/android` is visible to the existing shell, and inspect only directory metadata / node names if readable. Also inspect `/system/etc/init` (not just `/system/etc/init/hw/init.rc`) and the exact `on fs` section of the currently active `init.mt8168.rc`. If the alternate Device Tree path is also denied, record the boundary and move on to static comparison against the kernel/DTB and build artifacts already available; do not attempt to bypass permissions.
+
