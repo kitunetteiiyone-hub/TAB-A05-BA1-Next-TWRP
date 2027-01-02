@@ -1146,3 +1146,26 @@ The maintained TWRP `BoardConfig.mk` explicitly adds these kernel command-line v
 
 Do not repeat the inaccessible Device Tree or dm sysfs reads. Continue static review of the documented AVB/system-as-root chain and inspect any already-accessible read-only boot properties only if they add new evidence. Maintain the distinction between confirmed facts (dm-0 root, AVB state, FDT vbmeta parts, vendor AVB overlay) and inferred boot sequence. Do not attempt system modification, remount, bootloader state change, or recovery flash.
 
+
+## CI #59 artifact review and recovery-scope boundaries (2027-01-02)
+
+The downloaded CI #59 ZIP was confirmed to contain five files: the 16 MiB `recovery.img`, the pinned repo manifest, build-info, SHA-256 record, and build log. The image hash matches the published audit record.
+
+### Recovery build configuration is not stock Android configuration
+
+- Maintained `BoardConfig.mk` sets `BOARD_BUILD_SYSTEM_ROOT_IMAGE := true`; this is a property of the TWRP recovery build target and must not be used alone as evidence about the stock OS. The live stock OS independently reports `ro.build.system_root_image=true`, which is separate runtime evidence.
+- The recovery build command line adds `androidboot.selinux=permissive`, `androidboot.vbmeta.invalidate_on_error=no`, and `androidboot.veritymode=ignore_corruption`. The live Android session instead reports `veritymode=enforcing`, locked, and green. Do not transfer the recovery command-line assumptions to the installed OS.
+- The recovery `recovery.fstab` lists system and vendor ext4 entries as `rw wait`; the TWRP-specific `twrp.fstab` lists `/system` with `backup=0;wipeingui=0` and `/factory` as display-only. This is static recovery configuration only, not a verified runtime mount behavior. It reinforces that the image must remain an untested research artifact and must not be flashed or used to modify partitions.
+- `BOARD_AVB_ENABLE := true` is present in the recovery build configuration, but the configured recovery signing-key path/algorithm entries are commented out. This does not establish a valid signature trusted by the device boot chain.
+- The image is exactly the 16 MiB partition limit. It has no spare capacity margin and has not passed real-device boot, display, touch, USB, TEE, or userdata-decryption validation.
+
+### Bootloader and system-modification decision boundary
+
+Physical deletion of the five remaining Benesse APKs would alter files on the live read-only dm-0 system-root filesystem. The device reports AVB 1.1, locked state, green verified boot, and enforcing verity. A modified system image cannot be presumed bootable or accepted by the current verified-boot chain. The current ADB shell has UID 2000 and no root, and no authorized, verified, non-destructive route for modifying/replacing the verified system image has been established.
+
+Do not pursue exploit-based bypasses of bootloader/FRP or verified-boot protections, do not provide or store such procedures, and do not change the security state as part of this work. A security-state-changing route is not a safe non-writing recovery path. Until a legitimate, device/build-matched recovery and restoration path is independently established, keep system/boot/vbmeta/data unchanged.
+
+### Safe continuation
+
+Continue with read-only dependency and functional-state inventory for the five remaining Benesse packages, and static review of the maintained recovery source/artifact. Prefer demonstrating that ordinary Android operation no longer depends on these disabled packages before any future physical-removal decision. Preserve Dhizuku Device Owner and the Launcher3 HOME resolver. Never launch the Benesse Start/SetupWizard application.
+
