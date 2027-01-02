@@ -1421,3 +1421,26 @@ No Device Policy Manager state or package state was changed.
 ### Next phase: ordinary Android usability baseline
 
 Benesse user-facing launch risk has been checked, and no Benesse Device Admin was observed. Move on from repeated Benesse dependency research to a read-only baseline of ordinary Android usability: default input method, default browser resolution, enabled/disabled user-0 packages relevant to core UI, and accessibility-service state. Avoid launching Benesse apps or changing defaults. Preserve Dhizuku Device Owner, CPad Device Admin, Launcher3 HOME, and the Panasonic updater.
+
+
+## Ordinary Android usability baseline: HOME, browser, input, accessibility, core packages (2027-01-02)
+
+Read-only checks returned:
+
+- HOME resolves to `com.android.launcher3/.Launcher` and isDefault=true.
+- Browser intent resolution for ACTION_VIEW + CATEGORY_BROWSABLE + `https://example.com` returned `No activity found`. At the moment there is no resolvable browser handler for that URL.
+- Default input method: `jp.co.omronsoft.iwnnime.ml/.standardcommon.IWnnLanguageSwitcher`; the enabled input-method list contains the same IME.
+- Accessibility: `accessibility_enabled=0`; `enabled_accessibility_services=null`.
+- Core packages `com.android.settings`, `com.android.systemui`, `com.android.launcher3`, `com.android.packageinstaller`, `com.android.documentsui`, `com.android.providers.downloads`, and `com.android.provision` all have system APK paths and user-0 `installed=true` in the shown output.
+- `com.google.android.packageinstaller` returned no path; the platform package installer is `com.android.packageinstaller`.
+- Disabled packages for user 0: `com.android.quicksearchbox` and `com.android.browser`.
+
+Interpretation:
+- Browser functionality is currently absent from the intent-resolution point of view. `com.android.browser` is disabled for user 0, not shown as physically removed. This may be intentional; do not enable it or install a replacement without first inspecting current package metadata and the user's preference.
+- QuickSearchBox is disabled. This does not imply web browsing is unavailable for every other app, but no browser handler was found by this check.
+- Japanese input via the Omron iWnn IME is configured and enabled.
+- Accessibility services are off; no enabled service list is configured.
+- Core UI, settings, package installer, documents UI, and downloads provider are installed and active for user 0.
+- No settings or package state were changed.
+
+Next read-only step: inspect `com.android.browser` and `com.android.quicksearchbox` package metadata (APK path, User 0 state, launchable activities, APK size), and inventory any other installed browser candidates. Then decide whether the existing browser should remain disabled or a normal browser should be added; do not change anything before that decision.
