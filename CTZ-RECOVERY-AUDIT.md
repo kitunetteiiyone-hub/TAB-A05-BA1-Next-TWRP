@@ -1457,3 +1457,28 @@ Read-only package inspection found:
 - No browser was enabled or launched; no package state was changed.
 
 Practical assessment: an existing system browser can likely be reused rather than installing another one, but first verify the active WebView provider and current WebView update-service status. Leave the browser disabled until user authorizes enabling it.
+
+
+## WebView age and supported browser options (2027-01-02)
+
+The active WebView provider is confirmed valid and enabled:
+- `com.sts.tottori.chromium.webview`
+- version `83.0.4103.106`
+- current and preferred provider match
+- fallback enabled, multiprocess enabled
+- RELRO started 2 / finished 2
+- provider package is installed/enabled for all users
+- no disabled WebView package found
+
+Security/support context checked against vendor documentation:
+- Google announced Chrome 138 as the last Chrome release supporting Android 8 and Android 9; Chrome 139 moved to Android 10+ (announcement dated 2025-06-23).
+- Google's current Chrome install/update help states Android 10+ is required.
+- Mozilla's support article, updated 2026-04-18, says Firefox for Android supports Android 8.0 and later.
+
+The tablet is Android 9. Therefore:
+- Do not treat its stock MtkBrowser or Chromium WebView 83 as current secure browsing software.
+- The old stock browser remains disabled; do not enable it as a security upgrade.
+- Firefox for Android is a viable candidate based on its stated OS minimum, subject to Play Store/device compatibility and available updates.
+- This does not fix the device's old Android security patch or the aged system WebView used by other apps.
+
+Next read-only step: check whether Google Play Store (`com.android.vending`) is installed and enabled for user 0, and inspect its version/state. Do not install APKs from third-party sites or change browser settings at this step.
