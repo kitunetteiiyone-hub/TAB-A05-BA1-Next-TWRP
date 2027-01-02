@@ -1559,3 +1559,17 @@ Observed:
 - No APK was installed or transferred to the tablet.
 
 Next step: inspect whether Java, Android CLI/sdkmanager, or apksigner already exists on the Mac. If necessary, install only the official Android SDK Build Tools via Google's SDK tooling, then run `apksigner verify --verbose --print-certs` and compare the APK signer fingerprint with Mozilla's official `org.mozilla.firefox` assetlinks fingerprint. Do not install on device until signature verification and package identity both match.
+
+
+## Mac APK-signature verification tool availability checkpoint (2027-01-02)
+
+The user's Mac tool discovery showed:
+- Homebrew: `/opt/homebrew/bin/brew` (available).
+- `java`: `/usr/bin/java` (command shim/path exists; runtime availability has not been verified with `java -version`).
+- `keytool`: `/usr/bin/keytool` (command path exists; usable runtime has not yet been verified).
+- `apksigner`, `sdkmanager`, and `android`: not found on PATH.
+- Checked SDK roots (`~/Library/Android/sdk`, `~/Library/Android`, Homebrew command-line tools roots): no existing apksigner/sdkmanager/android binary found.
+
+Homebrew's official cask catalogue currently lists `android-commandlinetools` for Apple Silicon, installed with `brew install --cask android-commandlinetools`. It requires Java; Homebrew lists `temurin@21` as a maintained JDK option. Google documents `apksigner` as part of Android SDK Build Tools and supports `verify --verbose --print-certs` for APK signer verification.
+
+Next step: first test `java -version` and `/usr/libexec/java_home -V`. Install a JDK only if none is usable, then install Android command-line tools and an SDK Build Tools package containing apksigner. The Firefox APK remains on the Mac only and has not been installed or sent to the tablet.
