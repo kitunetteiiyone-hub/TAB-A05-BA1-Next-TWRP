@@ -1349,3 +1349,36 @@ The user's immediate practical aim is to organize the tablet and avoid wasting s
 Important partition distinction: the previously observed root/system filesystem (`dm-0`, mounted read-only) and `/data` (`dm-2`, separately mounted read-write) are distinct filesystems. Removing bytes from the system image would not directly increase free space on `/data`, where user-installed apps and their data live. Report those capacity effects separately; do not present system-image free space as user-data free space.
 
 No additional packages, permissions, XML files, or filesystem contents were changed in this checkpoint.
+
+
+## Storage footprint and accidental-launch risk checkpoint (2027-01-02)
+
+Read-only storage inventory results:
+
+| Directory | `du -sk` |
+|---|---:|
+| `/system/product/app/DchaSetupWizard` | 544 KiB |
+| `/system/product/app/TouchSbox` | 64 KiB |
+| `/system/product/priv-app/DchaSystemSettings` | 692 KiB |
+| `/system/product/app/DchaDataBox` | 100 KiB |
+| `/system/product/priv-app/DchaService` | 116 KiB |
+| **Total** | **1,516 KiB (~1.48 MiB)** |
+
+The five APK payloads' reported file sizes sum to 1,243,453 bytes (~1.19 MiB); the directory totals also include the `oat` subdirectories and filesystem allocation. The privileged-permission XML is 2,214 bytes (~2.16 KiB).
+
+Filesystem capacity at measurement time:
+- Root/system filesystem `/`: 1,337,104 KiB total, 1,035,432 KiB used, 285,288 KiB available (~279 MiB), 79% used.
+- User data `/data`: 11,868,572 KiB total, 163,340 KiB used, 11,557,776 KiB available (~11.0 GiB), 2% used.
+
+Interpretation:
+- These residual Benesse directories occupy only about 1.48 MiB of the read-only root/system filesystem.
+- Removing them from a future system image would not directly increase free space on the separate `/data` filesystem.
+- Given the modest system-space gain and the known CPad permission relationship with DchaService, do not prioritize physical deletion solely for storage savings.
+
+Accidental-launch assessment:
+- All five residual Benesse packages were previously observed with user 0 `installed=false` and `stopped=true`.
+- This means they are not currently installed as user-facing apps for user 0 and are not ordinarily launchable from the normal app drawer/home surface. The SetupWizard's registered activity/widget metadata remains in the system package database, but that metadata does not make the package installed for user 0.
+- This is a current-state assessment, not a permanent guarantee. A factory reset or re-provisioning may restore system packages to user 0. Continue not to launch the Benesse Start/SetupWizard manually.
+- No package state or files were changed during this checkpoint.
+
+Practical priority: leave the residual files alone for now. The present state already reduces ordinary accidental-launch risk, while the recoverable storage gain from deleting these system files is very small. Continue only with checks that improve day-to-day usability or identify genuinely unnecessary user-data usage.
