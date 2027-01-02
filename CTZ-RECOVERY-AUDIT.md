@@ -1323,3 +1323,29 @@ Because this app shares the Android system UID, permission entries printed in a 
 ### Next read-only step
 
 Inspect the complete relevant CPad package-dump context around requested permissions, install permissions, per-user state, `lastDisabledCaller`, and enabled/disabled components. Inspect the Package Manager permission registry for the owners and protection levels of `ACCESS_DATA`, `ACCESS_SYSTEM`, and `STOP_SERVICE`. No package, permission, XML, or filesystem changes.
+
+
+## CPad permission state and storage-cleanup focus (2027-01-02)
+
+The detailed CPad package dump confirms:
+
+- `com.saradabar.cpadcustomizetool` is installed for user 0 (`installed=true`), not stopped, and its enabled state is `enabled=0` (default).
+- It requests `jp.co.benesse.dcha.permission.ACCESS_SYSTEM`; the install-permission section reports it as granted.
+- It also requests `com.rosan.dhizuku.permission.API`, in addition to `WRITE_SECURE_SETTINGS`.
+- `installerPackageName=jp.co.benesse.dcha.dchaservice` is package installation provenance metadata.
+- The per-user field `lastDisabledCaller=jp.co.benesse.dcha.dchaservice` corresponds to Package Manager's recorded caller for the last package enabled-state change (AOSP Pie `PackageSettingBase.setEnabled(..., callingPackage)` records that caller). It does not mean CPad is currently disabled; current `enabled=0` means the package's enabled setting is default.
+
+The permission registry confirms:
+- `ACCESS_DATA`: owner `jp.co.benesse.dcha.databox`, protection level `signature`.
+- `ACCESS_SYSTEM`: owner `jp.co.benesse.dcha.dchaservice`, protection level `dangerous`.
+- `STOP_SERVICE`: owner `jp.co.benesse.dcha.setupwizard`, protection level `dangerous`.
+
+CPad requests and has `ACCESS_SYSTEM` granted. Keep this as a known package-level association, but do not spend further effort proving the semantics before measuring actual storage impact. Keep CPad itself installed and do not alter its permissions.
+
+### Updated project emphasis: quantify storage before further dependency research
+
+The user's immediate practical aim is to organize the tablet and avoid wasting storage, not to pursue physical deletion at any cost. Next step is a read-only size inventory of the five residual system APKs and the Benesse privileged-permission XML, alongside current `df` output for `/` and `/data`.
+
+Important partition distinction: the previously observed root/system filesystem (`dm-0`, mounted read-only) and `/data` (`dm-2`, separately mounted read-write) are distinct filesystems. Removing bytes from the system image would not directly increase free space on `/data`, where user-installed apps and their data live. Report those capacity effects separately; do not present system-image free space as user-data free space.
+
+No additional packages, permissions, XML files, or filesystem contents were changed in this checkpoint.
