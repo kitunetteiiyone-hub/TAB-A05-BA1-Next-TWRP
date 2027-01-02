@@ -1629,3 +1629,12 @@ Correct next read-only command:
 `android --no-metrics sdk list --all 'build-tools/*'`
 
 No SDK packages were installed or changed by the failed listing. Once the available stable Build Tools versions are visible, select one exact version and install only that package.
+
+
+## Android SDK Build Tools availability and selected stable version (2027-01-02)
+
+The corrected Android CLI listing command `android --no-metrics sdk list --all 'build-tools/*'` returned available versions from 17.0.0 through 38.0.0-rc2.
+
+The newest non-RC stable version in the returned list is `build-tools/37.0.0`. The 38.0.0 entries shown are release candidates only; do not select an RC for this verification task.
+
+Next host-only action: install exactly `build-tools/37.0.0` through Android CLI. Then locate its `apksigner` binary and run signer verification on `~/Downloads/Firefox-162.0.2-arm64.apk`. No package installation on the tablet.
