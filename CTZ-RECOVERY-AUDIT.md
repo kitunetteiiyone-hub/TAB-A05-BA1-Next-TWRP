@@ -1715,3 +1715,27 @@ Next read-only verification:
 - ensure HOME still resolves to Launcher3
 - ensure Dhizuku remains Device Owner
 No further changes until this baseline is confirmed.
+
+
+## Firefox post-install package and intent verification (2027-01-02)
+
+The user ran read-only checks after ADB installation.
+
+Observed:
+- APK path: `/data/app/org.mozilla.firefox-scM74dOqSG1-c0qrgBxMdg==/base.apk`
+- Package: `org.mozilla.firefox`
+- versionCode: `2016202818`
+- versionName: `162.0.2`
+- minSdk: 26; targetSdk: 37
+- User 0: `installed=true`, `hidden=false`, `suspended=false`, `stopped=true`, `notLaunched=true`, `enabled=0` (default enabled state).
+- HTTPS BROWSABLE intent resolves by default to `org.mozilla.firefox/org.mozilla.fenix.IntentReceiverActivity`.
+- HOME still resolves by default to `com.android.launcher3/.Launcher`.
+- Device Owner remains `com.rosan.dhizuku/.server.DhizukuDAReceiver`, package `com.rosan.dhizuku`, User ID 0.
+
+Assessment:
+- Firefox is installed correctly and registered as the browser intent handler.
+- `stopped=true` and `notLaunched=true` are expected because the app has not yet been opened; they are not an installation failure.
+- Launcher3 HOME and Dhizuku Device Owner were preserved.
+- No other package, policy, or system partition changes were indicated.
+
+Next step: user can launch Firefox from the ordinary app drawer and confirm first-run setup/UI appears. Do not change HOME default or disable the existing MtkBrowser; leave it untouched. After confirming Firefox starts, optionally test a low-risk public page. Note the Android 9 OS and old system WebView remain outdated; Firefox app updates do not upgrade the OS.
