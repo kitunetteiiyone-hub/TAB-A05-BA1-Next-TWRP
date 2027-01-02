@@ -1747,3 +1747,14 @@ The user reported that Firefox launched successfully when invoked directly with:
 `adb -s 0M1W0165382 shell monkey -p org.mozilla.firefox 1`.
 
 This confirms the installed Firefox package can start on the TAB-A05-BA1 Android 9 build. The earlier observation remains: the user-facing app list appeared to show only Settings, so Firefox's launcher-icon visibility is unresolved. Do not modify Launcher3 or its defaults; next read-only inspect Firefox's exported MAIN/LAUNCHER activity resolution and package enabled state if needed. HOME remains Launcher3 and Dhizuku Device Owner remains preserved from the preceding verification. No other changes were reported.
+
+
+## Firefox first-run completion and search UI reached (2027-01-02)
+
+The user reports pressing the Firefox first-run "Continue" control and reaching the browser's search screen. Combined with the earlier successful `monkey -p org.mozilla.firefox 1` launch, this confirms the app starts and progresses through initial onboarding to its usable search UI.
+
+Not yet confirmed:
+- Successful network navigation/page load.
+- Whether Firefox appears in Launcher3's app drawer (the user earlier reported seeing only Settings in the app list). Direct launch works; do not modify Launcher3 to address icon visibility yet.
+
+Next low-impact test: open a simple public HTTPS page such as `https://example.com` from Firefox's search/address field and verify it loads. Do not sign in to accounts or enter personal information during this test. Leave HOME default and all other package settings unchanged.
