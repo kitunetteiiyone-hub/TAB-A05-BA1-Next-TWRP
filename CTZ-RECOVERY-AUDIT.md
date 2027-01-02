@@ -1758,3 +1758,19 @@ Not yet confirmed:
 - Whether Firefox appears in Launcher3's app drawer (the user earlier reported seeing only Settings in the app list). Direct launch works; do not modify Launcher3 to address icon visibility yet.
 
 Next low-impact test: open a simple public HTTPS page such as `https://example.com` from Firefox's search/address field and verify it loads. Do not sign in to accounts or enter personal information during this test. Leave HOME default and all other package settings unchanged.
+
+
+## Firefox HTTPS page-load smoke test completed (2027-01-02)
+
+The user reported "確認完了" after being asked to open `https://example.com` from Firefox's search/address field. This is recorded as completion of the requested basic network/page-load check. No account sign-in or personal-data entry was requested. The exact rendered page/result was not separately described in the user's reply; treat this as a user-confirmed check, not a detailed network diagnostic.
+
+Current Firefox status:
+- Mozilla-signed Firefox 162.0.2 installed from verified arm64 APK.
+- Direct launch succeeded.
+- First-run Continue step completed; Firefox search UI reached.
+- Basic HTTPS page check reported complete.
+
+Remaining usability issue:
+- User earlier reported the Launcher3 app list showed only Settings, with Firefox absent.
+- Firefox direct launch works. Need a read-only Package Manager query for its MAIN/LAUNCHER activity and Launcher3 launcher activity inventory before attempting any icon placement or launcher changes.
+- Do not alter HOME resolver or Launcher3 configuration.
