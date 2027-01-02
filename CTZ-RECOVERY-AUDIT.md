@@ -1774,3 +1774,20 @@ Remaining usability issue:
 - User earlier reported the Launcher3 app list showed only Settings, with Firefox absent.
 - Firefox direct launch works. Need a read-only Package Manager query for its MAIN/LAUNCHER activity and Launcher3 launcher activity inventory before attempting any icon placement or launcher changes.
 - Do not alter HOME resolver or Launcher3 configuration.
+
+
+## Firefox Launcher3 activity registration verified (2027-01-02)
+
+Read-only Package Manager query for MAIN + LAUNCHER on user 0, restricted to `org.mozilla.firefox`, returned:
+`org.mozilla.firefox/.App`
+
+Package state:
+- `installed=true`
+- `hidden=false`
+- `suspended=false`
+- `stopped=false`
+- `notLaunched=false`
+- `enabled=0` (default enabled)
+- no explicit enabled components shown.
+
+Conclusion: Firefox is correctly registered with a MAIN/LAUNCHER activity and is enabled for user 0. The earlier report that the app list showed only Settings is therefore not explained by a missing launcher activity or disabled package. The remaining issue is likely the way the app list/drawer is being opened or Launcher3's displayed state/cache. Do not alter Launcher3 defaults, app data, or package state. Ask the user to return to the Launcher3 HOME screen and open the full app drawer (swipe upward from the home screen); if still not visible, request a screenshot/photo of the current screen before taking any further action.
