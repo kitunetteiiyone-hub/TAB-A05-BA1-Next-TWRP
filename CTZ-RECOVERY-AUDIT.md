@@ -1482,3 +1482,22 @@ The tablet is Android 9. Therefore:
 - This does not fix the device's old Android security patch or the aged system WebView used by other apps.
 
 Next read-only step: check whether Google Play Store (`com.android.vending`) is installed and enabled for user 0, and inspect its version/state. Do not install APKs from third-party sites or change browser settings at this step.
+
+
+## Google Mobile Services presence check and Android 9 browser compatibility (2027-01-02)
+
+The user ran `pm path` and filtered `dumpsys package` for:
+- `com.android.vending` (Google Play Store)
+- `com.google.android.gms` (Google Play services)
+- `com.google.android.gsf` (Google Services Framework)
+
+No APK paths or package/version/user-state records were returned for any of the three. The disabled-package query also returned no matching entries. This indicates these packages are not currently present as normal user-0 installed packages; a full `pm list packages -u` check has not yet been run to distinguish complete absence from retained package records uninstalled for user 0.
+
+Official-source browser compatibility research:
+- Mozilla Support (updated 2026-03-20) states Firefox for Android supports Android 8.0 and later.
+- Mozilla's Firefox minimum-version announcement (2025-09-15) states Firefox 144 raises the minimum to Android 8.0.
+- Google's Play Protect certification help explains that only Play Protect-certified devices are eligible to include licensed Google apps such as Google Play Store. The lack of Play packages alone does not prove the device's certification status.
+
+For this Android 9 device, Firefox remains a potential browser candidate, subject to checking the official distribution route, CPU ABI compatibility, and whether a current release can install. No app has been downloaded or installed. Do not install Google Mobile Services as a workaround or use unofficial repackaged Google packages.
+
+Next read-only step: use `pm list packages -u -f` to check if Play Store/GMS/GSF package records exist for other or uninstalled states, and list app-marketplace candidates already present. No package changes.
