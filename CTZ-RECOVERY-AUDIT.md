@@ -1542,3 +1542,20 @@ The user checked the exact Mozilla-hosted file URL with `curl -fIL`. Response:
 This confirms that the Mozilla FTP host currently serves a file at that exact path. The HEAD request did not download the APK; no file hash, APK signer, package metadata, or installation result has been verified yet.
 
 Next step: download the APK to the Mac only (not the tablet), calculate SHA-256, and verify its APK signature/certificate with Android SDK `apksigner`. Also obtain the reference signing-certificate fingerprint from a Mozilla-controlled source before comparing. Do not install until the file integrity and signer are checked and the user separately chooses to install. Be aware the download is about 133 MiB.
+
+
+## Mozilla Firefox APK download and signing-reference checkpoint (2027-01-02)
+
+The user downloaded the Mozilla-hosted Firefox 162.0.2 arm64 APK to the Mac, not the tablet.
+
+Observed:
+- Local file: `~/Downloads/Firefox-162.0.2-arm64.apk`
+- Size: `139301019` bytes, exactly matching the prior Mozilla-hosted HEAD response.
+- SHA-256: `1443acb8c0fdb4eb47252d44baf71a9b3fb17506f58bbb731a1d748f60aad13d`
+- The Mozilla-hosted `https://accounts.firefox.com/.well-known/assetlinks.json` response listed package `org.mozilla.firefox` with certificate SHA-256 fingerprint:
+  `A7:8B:62:A5:16:5B:44:94:B2:FE:AD:9E:76:A2:80:D2:2D:93:7F:EE:62:51:AE:CE:59:94:46:B2:EA:31:9B:04`.
+- The same assetlinks response listed a different fingerprint for `org.mozilla.fenix`; package name must be checked from the APK rather than inferred from the file naming.
+- `apksigner` was not found under the previously checked Android SDK build-tools path, so APK signature verification remains pending.
+- No APK was installed or transferred to the tablet.
+
+Next step: inspect whether Java, Android CLI/sdkmanager, or apksigner already exists on the Mac. If necessary, install only the official Android SDK Build Tools via Google's SDK tooling, then run `apksigner verify --verbose --print-certs` and compare the APK signer fingerprint with Mozilla's official `org.mozilla.firefox` assetlinks fingerprint. Do not install on device until signature verification and package identity both match.
