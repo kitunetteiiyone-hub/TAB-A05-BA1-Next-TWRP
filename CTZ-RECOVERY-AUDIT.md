@@ -1666,3 +1666,31 @@ The user's SDK inventory confirms:
 The previous search under the Homebrew Command-line Tools cask root was simply pointed at the wrong SDK root. No additional install is needed.
 
 Next: execute the discovered apksigner against `~/Downloads/Firefox-162.0.2-arm64.apk` using `verify --verbose --print-certs`; separately inspect the APK application ID using Build Tools `aapt dump badging` (or apkanalyzer). Compare the signer SHA-256 to Mozilla's official `org.mozilla.firefox` assetlinks certificate fingerprint recorded earlier. No tablet install/transfer yet.
+
+
+## Firefox 162.0.2 APK signature and identity verified (2027-01-02)
+
+The user ran Android SDK Build Tools 37.0.0 `apksigner verify --verbose --print-certs` on the Mac-downloaded Mozilla FTP APK.
+
+Observed:
+- Result: `Verifies`
+- APK Signature Scheme v2: true
+- v1/v3/v3.1/v3.2/v4: false (not required for this Android 9 target; v2 is supported by Android 7+)
+- Number of signers: 1
+- Signer DN: `CN=Release Engineering, OU=Release Engineering, O=Mozilla Corporation, L=Mountain View, ST=California, C=US`
+- Signer certificate SHA-256: `a78b62a5165b4494b2fead9e76a280d22d937fee6251aece599446b2ea319b04`
+- This matches the Mozilla-published `org.mozilla.firefox` assetlinks fingerprint recorded earlier:
+  `A7:8B:62:A5:16:5B:44:94:B2:FE:AD:9E:76:A2:80:D2:2D:93:7F:EE:62:51:AE:CE:59:94:46:B2:EA:31:9B:04`.
+- `aapt dump badging`: package `org.mozilla.firefox`, versionCode `2016202818`, versionName `162.0.2`, minSdk `26`, targetSdk `37`.
+
+File integrity:
+- Size: `139301019` bytes
+- SHA-256: `1443acb8c0fdb4eb47252d44baf71a9b3fb17506f58bbb731a1d748f60aad13d`, unchanged from the download checkpoint and the Mozilla HEAD size.
+
+Assessment:
+- APK signature verifies cryptographically and signer fingerprint matches Mozilla's published certificate fingerprint for `org.mozilla.firefox`.
+- Package identity and version match the expected Firefox release.
+- Android 9 (API 28) is above the APK's minSdk 26, so package-level minimum OS requirement is met. The APK targets API 37; this does not set its minimum OS, but some newer behavior/features may not be available on Android 9.
+- No tablet transfer or install has yet taken place.
+
+Next: user may choose to install the verified APK using ADB. After installation, verify package state/version, default browser intent resolution, and launch only the normal Firefox app if the user explicitly wishes. Do not change the old MtkBrowser package or WebView provider. Note the Android 9 OS and WebView remain old and are not made secure/current by Firefox installation.
