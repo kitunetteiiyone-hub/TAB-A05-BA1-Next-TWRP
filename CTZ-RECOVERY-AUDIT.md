@@ -1529,3 +1529,16 @@ Assessment:
 - No APK was downloaded or installed, and no package settings changed.
 
 Next step: verify the precise Mozilla-hosted Firefox 162.0.2 arm64 APK file metadata and any published integrity/signature information, then present the user with the install decision before any device modification. Do not source APKs from third-party mirrors.
+
+
+## Mozilla Firefox 162.0.2 official arm64 APK HEAD verification (2027-01-02)
+
+The user checked the exact Mozilla-hosted file URL with `curl -fIL`. Response:
+- HTTP/2 200
+- Content-Type: `application/vnd.android.package-archive`
+- Last-Modified: `Mon, 21 Dec 2026 13:56:57 GMT`
+- Content-Length: `139301019` bytes (about 132.8 MiB)
+
+This confirms that the Mozilla FTP host currently serves a file at that exact path. The HEAD request did not download the APK; no file hash, APK signer, package metadata, or installation result has been verified yet.
+
+Next step: download the APK to the Mac only (not the tablet), calculate SHA-256, and verify its APK signature/certificate with Android SDK `apksigner`. Also obtain the reference signing-certificate fingerprint from a Mozilla-controlled source before comparing. Do not install until the file integrity and signer are checked and the user separately chooses to install. Be aware the download is about 133 MiB.
