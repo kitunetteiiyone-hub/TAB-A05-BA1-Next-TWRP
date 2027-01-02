@@ -1125,3 +1125,24 @@ Therefore:
 ### Next analysis
 
 Compare the tracked original `prebuilt/dtbo.img` and kernel blobs against the extracted artifact payloads where available, and review the Android 9 first-stage mount implementation against this device's documented boot sequence. Keep all device-side work read-only; do not attempt to bypass the sysfs/Device Tree permission boundary.
+
+## Reassessment of system-as-root and AVB boot path (2027-01-02)
+
+The CI #59 recovery artifact was further compared with AOSP's documented Android system-as-root behavior.
+
+- The 8,381,098-byte kernel segment in the artifact independently hashes to `44c33cf207f165fc88379ef09151a5c715e3e7e92e787801061a82f7abf567cf`, matching the previously recorded stock kernel hash. The embedded base FDT is within this kernel segment.
+- AOSP's system-as-root documentation states that the kernel mounts `system.img` at `/` using dm-verity. For Verified Boot v2 / AVB, the bootloader processes the system hashtree descriptor and passes the dm-verity parameters to the kernel command line. Reference: https://source.android.com/docs/core/architecture/partitions/system-as-root
+- The live tablet reports AVB 1.1, locked device state, green verified-boot state, and `veritymode=enforcing`; mountinfo/stat confirms `/` is dm-0 (253:0); the system by-name partition is `mmcblk0p28`; and the base FDT lists `system` among `/firmware/android/vbmeta`'s `parts` property.
+- The same base FDT's `firmware/android/fstab` node has no entry children in the CI recovery artifact. The embedded recovery DTBO adds a vendor entry only, with `fsmgr_flags=wait,avb`. This makes a plausible split: the system-as-root dm-verity mapping is established by the AVB bootloader/kernel path as dm-0, while vendor is an AVB fstab-mounted dm-1 device. The data mapping remains dm-2.
+- This is now a better-supported working model than the earlier broad hypothesis that the system root itself is mounted by init first-stage fstab. The vendor mount may still be handled in an early stage. Do not describe the exact runtime sequence or dm table as proven.
+- The live `/proc/cmdline` remains inaccessible to the shell, and sysfs dm internals remain denied; therefore the actual `root=/dev/dm-0` argument, dm-verity table, backing device relationship, hash-tree location, and AVB descriptor details are still not directly verified.
+- The base FDT `/chosen/bootargs` observed in the artifact does not itself contain a `root=` or `dm=` argument. Bootloader-appended live arguments may differ, so this static property does not settle the question.
+
+### Recovery-only boot arguments must not be confused with stock Android
+
+The maintained TWRP `BoardConfig.mk` explicitly adds these kernel command-line values for the recovery build: `androidboot.selinux=permissive`, `androidboot.vbmeta.invalidate_on_error=no`, and `androidboot.veritymode=ignore_corruption`. The live Android session instead reports `veritymode=enforcing`, locked, and green. The recovery build's overrides are not evidence of stock Android boot settings and do not authorize use of this image. It remains untested, exactly 16 MiB, and not approved for flashing.
+
+### Updated next action
+
+Do not repeat the inaccessible Device Tree or dm sysfs reads. Continue static review of the documented AVB/system-as-root chain and inspect any already-accessible read-only boot properties only if they add new evidence. Maintain the distinction between confirmed facts (dm-0 root, AVB state, FDT vbmeta parts, vendor AVB overlay) and inferred boot sequence. Do not attempt system modification, remount, bootloader state change, or recovery flash.
+
