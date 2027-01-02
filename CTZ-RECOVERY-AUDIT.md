@@ -1603,3 +1603,17 @@ The user installed Homebrew cask `temurin@21` successfully. Verified host output
 - `/usr/libexec/java_home -V`: one matching arm64 JDK at `/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home`.
 
 Java prerequisite for Android Command-line Tools is now satisfied. Next host-only step: install `android-commandlinetools` via Homebrew, verify `android --version`, list available stable Android SDK Build Tools, install a selected Build Tools package, then verify the locally saved Firefox APK with `apksigner`. Do not install or transfer the APK to the tablet until signer verification and package identity are confirmed.
+
+
+## Android Command-line Tools installed successfully (2027-01-02)
+
+The user installed the Homebrew cask `android-commandlinetools` successfully.
+- CLI version: `1.1.17205650`
+- Homebrew SDK root: `/opt/homebrew/share/android-commandlinetools`
+- `android` and `sdkmanager` binaries are linked in `/opt/homebrew/bin`.
+- Java 21 arm64 (Temurin 21.0.13.1 LTS) was installed and verified in the preceding checkpoint.
+- The CLI first-run notice describes usage metrics and supports `--no-metrics`; avoid enabling optional `android init` skills/resources because they are not needed for APK signature verification.
+- No Android SDK Build Tools package has yet been listed or installed. No `apksigner` has yet been executed.
+- Firefox APK remains on the Mac only, not installed/transferred to the tablet.
+
+Next: list stable Build Tools packages using the Android CLI (with metrics disabled if supported), pick an available stable version, install that exact package only, then run `apksigner verify --verbose --print-certs` on the Firefox APK and compare package identity and signer fingerprint to the Mozilla-published `org.mozilla.firefox` certificate fingerprint. No tablet modification until the verification passes and user chooses to install.
