@@ -1444,3 +1444,16 @@ Interpretation:
 - No settings or package state were changed.
 
 Next read-only step: inspect `com.android.browser` and `com.android.quicksearchbox` package metadata (APK path, User 0 state, launchable activities, APK size), and inventory any other installed browser candidates. Then decide whether the existing browser should remain disabled or a normal browser should be added; do not change anything before that decision.
+
+
+## Existing browser package inventory (2027-01-02)
+
+Read-only package inspection found:
+
+- `com.android.browser` APK exists at `/system/app/MtkBrowser/MtkBrowser.apk`; versionName `9`, versionCode `28`, targetSdk 28, system app.
+- User 0 state: `installed=true`, `hidden=false`, `suspended=false`, `enabled=2` (PackageManager COMPONENT_ENABLED_STATE_DISABLED). Thus it is present but disabled for user 0, explaining why the earlier browser intent resolution returned `No activity found`.
+- `com.android.quicksearchbox` APK exists at `/system/app/QuickSearchBox/QuickSearchBox.apk`; versionName `9`, versionCode `28`; User 0 also `installed=true` and `enabled=2`.
+- Browser/WebView candidate inventory found `com.sts.tottori.chromium.webview` at `/system/app/chromium_webview/chromium_webview.apk`. It is a WebView implementation candidate, not a standalone browser app. Active provider selection has not yet been checked.
+- No browser was enabled or launched; no package state was changed.
+
+Practical assessment: an existing system browser can likely be reused rather than installing another one, but first verify the active WebView provider and current WebView update-service status. Leave the browser disabled until user authorizes enabling it.
