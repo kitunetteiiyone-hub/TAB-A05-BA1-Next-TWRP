@@ -1594,3 +1594,12 @@ Next host-only sequence:
 6. Use its `apksigner` to verify the saved Firefox APK and compare signer certificate fingerprint against Mozilla's official assetlinks fingerprint already recorded.
 
 No Java/SDK tools have yet been installed. Firefox APK remains stored on the Mac only; no tablet transfer or installation has occurred.
+
+
+## Temurin JDK 21 installed successfully (2027-01-02)
+
+The user installed Homebrew cask `temurin@21` successfully. Verified host output:
+- `java -version`: OpenJDK 21.0.13.1 LTS, Temurin build 21.0.13.1+2.
+- `/usr/libexec/java_home -V`: one matching arm64 JDK at `/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home`.
+
+Java prerequisite for Android Command-line Tools is now satisfied. Next host-only step: install `android-commandlinetools` via Homebrew, verify `android --version`, list available stable Android SDK Build Tools, install a selected Build Tools package, then verify the locally saved Firefox APK with `apksigner`. Do not install or transfer the APK to the tablet until signer verification and package identity are confirmed.
