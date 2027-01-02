@@ -1638,3 +1638,17 @@ The corrected Android CLI listing command `android --no-metrics sdk list --all '
 The newest non-RC stable version in the returned list is `build-tools/37.0.0`. The 38.0.0 entries shown are release candidates only; do not select an RC for this verification task.
 
 Next host-only action: install exactly `build-tools/37.0.0` through Android CLI. Then locate its `apksigner` binary and run signer verification on `~/Downloads/Firefox-162.0.2-arm64.apk`. No package installation on the tablet.
+
+
+## Build Tools 37.0.0 installation output and apksigner path unresolved (2027-01-02)
+
+The user ran `android --no-metrics sdk install build-tools/37.0.0`. The Android CLI downloaded Google's `build-tools_r37_macosx.zip` (78.1 MB) and reported successful unzip of `build-tools/37.0.0` (191.6 MB unpacked). No explicit error was shown.
+
+A subsequent `find /opt/homebrew/share/android-commandlinetools -type f -name apksigner -print` returned no output. This does not prove the package failed: the SDK package install root may differ from the Homebrew command-line-tools cask location, or the binary may be exposed via another path/link.
+
+Next diagnostic (read-only):
+- Print `ANDROID_HOME` and `ANDROID_SDK_ROOT`.
+- Ask Android CLI for the installed `build-tools/37.0.0` package state.
+- Search likely SDK roots (`~/Library/Android/sdk`, `~/Library/Android`, `~/.android/sdk`, and Homebrew's `share/android-commandlinetools`) for `apksigner` and related files.
+- Do not reinstall Build Tools unless package listing shows it did not install.
+Firefox APK remains on Mac only; no tablet transfer or install.
