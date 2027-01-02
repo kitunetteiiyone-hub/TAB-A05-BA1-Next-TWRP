@@ -1400,3 +1400,24 @@ No package, launcher, widget, permission, or filesystem state was changed.
 ### Next read-only check
 
 Inspect Device Policy Manager state to verify the current Device Owner and active administrators, preserving Dhizuku. Do not invoke any DPM mutation command or remove/disable an administrator.
+
+
+## Device Policy Manager administrator-state checkpoint (2027-01-02)
+
+Read-only `dumpsys device_policy` output confirms:
+
+- Device Owner: `com.rosan.dhizuku/.server.DhizukuDAReceiver`
+- Device Owner package: `com.rosan.dhizuku`
+- Device Owner user ID: 0
+- Enabled Device Admins for user 0 include:
+  - `com.saradabar.cpadcustomizetool/.data.receiver.DeviceAdminReceiver` (UID 10055)
+  - `com.rosan.dhizuku/.server.DhizukuDAReceiver` (UID 10057)
+- No Benesse/Dcha administrator component appeared in the captured filtered output.
+
+This is consistent with the preservation plan: Dhizuku remains Device Owner and CPad remains an enabled Device Admin. Do not remove, disable, or reconfigure either. The absence of Benesse in this filtered DPM output means no Benesse admin was observed in the displayed state; it is not evidence that Benesse packages or policy-related system files have been physically removed.
+
+No Device Policy Manager state or package state was changed.
+
+### Next phase: ordinary Android usability baseline
+
+Benesse user-facing launch risk has been checked, and no Benesse Device Admin was observed. Move on from repeated Benesse dependency research to a read-only baseline of ordinary Android usability: default input method, default browser resolution, enabled/disabled user-0 packages relevant to core UI, and accessibility-service state. Avoid launching Benesse apps or changing defaults. Preserve Dhizuku Device Owner, CPad Device Admin, Launcher3 HOME, and the Panasonic updater.
