@@ -1573,3 +1573,24 @@ The user's Mac tool discovery showed:
 Homebrew's official cask catalogue currently lists `android-commandlinetools` for Apple Silicon, installed with `brew install --cask android-commandlinetools`. It requires Java; Homebrew lists `temurin@21` as a maintained JDK option. Google documents `apksigner` as part of Android SDK Build Tools and supports `verify --verbose --print-certs` for APK signer verification.
 
 Next step: first test `java -version` and `/usr/libexec/java_home -V`. Install a JDK only if none is usable, then install Android command-line tools and an SDK Build Tools package containing apksigner. The Firefox APK remains on the Mac only and has not been installed or sent to the tablet.
+
+
+## Java runtime availability and next host-tool installation (2027-01-02)
+
+The user executed `java -version` and `/usr/libexec/java_home -V`; both reported "Unable to locate a Java Runtime." Therefore no usable JDK is currently installed, despite `/usr/bin/java` and `/usr/bin/keytool` shims existing.
+
+Homebrew's current cask metadata:
+- `temurin@21` provides an Apple Silicon aarch64 JDK 21 package.
+- `android-commandlinetools` provides Google's Android SDK Command-line Tools and requires Java; its default SDK root is `$HOMEBREW_PREFIX/share/android-commandlinetools`.
+- Google documents `android sdk` as the current package manager command and marks `sdkmanager` deprecated. The Command-line Tools package still includes sdkmanager for compatibility.
+- Google lists `apksigner` under Android SDK Build Tools.
+
+Next host-only sequence:
+1. `brew install --cask temurin@21`
+2. Verify `java -version` and `/usr/libexec/java_home -V`.
+3. `brew install --cask android-commandlinetools`.
+4. Verify `android --version`; list stable Build Tools with `android sdk list --all 'build-tools/*'`.
+5. Select a listed stable version and install only that Build Tools package via `android sdk install build-tools/<listed-version>`.
+6. Use its `apksigner` to verify the saved Firefox APK and compare signer certificate fingerprint against Mozilla's official assetlinks fingerprint already recorded.
+
+No Java/SDK tools have yet been installed. Firefox APK remains stored on the Mac only; no tablet transfer or installation has occurred.
