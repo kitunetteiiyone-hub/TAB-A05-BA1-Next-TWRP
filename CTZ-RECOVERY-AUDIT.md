@@ -1169,3 +1169,57 @@ Do not pursue exploit-based bypasses of bootloader/FRP or verified-boot protecti
 
 Continue with read-only dependency and functional-state inventory for the five remaining Benesse packages, and static review of the maintained recovery source/artifact. Prefer demonstrating that ordinary Android operation no longer depends on these disabled packages before any future physical-removal decision. Preserve Dhizuku Device Owner and the Launcher3 HOME resolver. Never launch the Benesse Start/SetupWizard application.
 
+
+
+## Read-only Benesse package dependency checkpoint (2027-01-02)
+
+A read-only device inventory was collected with `dumpsys package` for the five remaining system APKs and a literal package-name search under `/system/etc` and `/vendor/etc`.
+
+### User 0 install state
+
+All five package records report `User 0: installed=false` and `stopped=true`:
+
+- `jp.co.benesse.dcha.setupwizard`
+- `jp.co.benesse.touch.sbox`
+- `jp.co.benesse.dcha.systemsettings`
+- `jp.co.benesse.dcha.databox`
+- `jp.co.benesse.dcha.dchaservice`
+
+This confirms that these packages are not installed for user 0 in Package Manager's per-user state. Their APKs and global package metadata remain present in the read-only system image. Registered component declarations in `dumpsys package` are manifest/package-manager metadata; they do not by themselves establish that a component is currently running or being used.
+
+### Shared UIDs and permission ownership
+
+The output identifies two distinct UID groupings:
+
+- `setupwizard`, `touch.sbox`, and `databox` share the legacy Benesse shared UID `jp.co.benesse.dcha.apps.shareduserid` (UID 10053).
+- `systemsettings` and `dchaservice` use `android.uid.system` (UID 1000) and are marked privileged product applications.
+
+The following custom permission relationships are visible:
+
+- `jp.co.benesse.dcha.permission.ACCESS_DATA` is defined by `DchaDataBox` as a signature permission; `TouchSbox` requests it.
+- `jp.co.benesse.dcha.permission.ACCESS_SYSTEM` is defined by `DchaService`; `DchaSetupWizard` and `DchaSystemSettings` request it.
+- `jp.co.benesse.dcha.permission.STOP_SERVICE` is defined by `DchaSetupWizard`; `DchaSystemSettings` requests it.
+
+These permission definitions and UID relationships are a concrete package-level coupling. They make a simple APK-file deletion decision unsafe without further manifest, permission-whitelist, and runtime-dependency review.
+
+### Component declarations visible in the package dump
+
+- `DchaSetupWizard`: `IntroductionSettingActivity`, `StartWidget`; defines `STOP_SERVICE`.
+- `TouchSbox`: registers `SboxProvider`.
+- `DchaSystemSettings`: declares `StopServiceReceiver` for its STOP action; privileged/system UID package.
+- `DchaDataBox`: declares a command receiver with WIPE and IMPORT_ENVIRONMENT categories; signature plugin, Sbox, PackageSignature, FileProvider, and KVS provider components are present in package metadata.
+- `DchaService`: declares a boot receiver and a proxy service exposing UpdateTime/EmergencyLog actions plus DchaService; defines `ACCESS_SYSTEM`.
+
+These are declarations from package metadata, not proof of active runtime use. In particular, no current process/service state was measured in this checkpoint.
+
+### Configuration text search
+
+A recursive case-insensitive text search for `jp.co.benesse.dcha` and `jp.co.benesse.touch` returned no matches under `/system/etc` and `/vendor/etc`.
+
+Scope limitation: this search did not include `/system/product/etc`, `/odm/etc`, APK binary manifests/DEX, or all possible runtime-generated configuration. A no-match result in the two searched directories is not proof that no references exist elsewhere.
+
+### Current assessment and safe next step
+
+Keep all five APKs physically intact for now. Treat `DchaSystemSettings` and `DchaService` as highest-caution items because they are privileged packages assigned the Android system UID. Treat `DchaDataBox` as a permission/provider dependency point, not as a standalone removable utility. The setup wizard and Sbox also participate in Benesse-specific permission/shared-UID relationships.
+
+Next read-only check: inspect current process/service/provider runtime state for Benesse components, and extend the text configuration search to `/system/product/etc` (plus `/odm/etc` if present). Do not disable, uninstall, alter permissions, or delete any additional package as part of this checkpoint.
