@@ -1501,3 +1501,31 @@ Official-source browser compatibility research:
 For this Android 9 device, Firefox remains a potential browser candidate, subject to checking the official distribution route, CPU ABI compatibility, and whether a current release can install. No app has been downloaded or installed. Do not install Google Mobile Services as a workaround or use unofficial repackaged Google packages.
 
 Next read-only step: use `pm list packages -u -f` to check if Play Store/GMS/GSF package records exist for other or uninstalled states, and list app-marketplace candidates already present. No package changes.
+
+
+## Google services / marketplace final inventory and Firefox release candidate (2027-01-02)
+
+The latest read-only query used `pm list packages -u -f` and found no records for:
+- `com.android.vending`
+- `com.google.android.gms`
+- `com.google.android.gsf`
+
+No disabled-package matches were found. The marketplace keyword search returned only `com.android.backupconfirm` because the generic token "store" matched the substring in "BackupRestoreConfirmation"; this is a false positive, not an app marketplace.
+
+Device ABI list:
+`arm64-v8a,armeabi-v7a,armeabi`.
+
+Official Mozilla sources checked:
+- Firefox for Android 162.0.2 release was offered on 2026-12-21; Mozilla's release notes list security fixes.
+- Firefox 162.0 system requirements specify Android 8.0 or newer.
+- Mozilla Support's device compatibility page states Firefox for Android supports Android 8.0+ and documents manual APK distribution from Mozilla's FTP archive.
+- Mozilla's 2025 minimum-Android announcement says Android 8.0+ and that 32-bit ARM remains supported; this device advertises 64-bit ARM too.
+
+Assessment:
+- Android 9 and arm64 ABI meet Mozilla's stated OS/architecture baseline.
+- Firefox 162.0.2 is the latest stable release found in this check as of 2027-01-02. Do not assume a later release without checking again.
+- No Play Store or third-party app marketplace is present. An official Mozilla distribution route exists, but the exact arm64 release asset URL and signature/hash should be verified before download/install.
+- Installing a browser would not update Android 9, the 2021-era security patch level, or the system WebView provider. Keep sensitive logins and high-risk activity off this old OS where possible.
+- No APK was downloaded or installed, and no package settings changed.
+
+Next step: verify the precise Mozilla-hosted Firefox 162.0.2 arm64 APK file metadata and any published integrity/signature information, then present the user with the install decision before any device modification. Do not source APKs from third-party mirrors.
