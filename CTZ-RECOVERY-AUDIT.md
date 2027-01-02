@@ -1694,3 +1694,24 @@ Assessment:
 - No tablet transfer or install has yet taken place.
 
 Next: user may choose to install the verified APK using ADB. After installation, verify package state/version, default browser intent resolution, and launch only the normal Firefox app if the user explicitly wishes. Do not change the old MtkBrowser package or WebView provider. Note the Android 9 OS and WebView remain old and are not made secure/current by Firefox installation.
+
+
+## Firefox installation completed successfully (2027-01-02)
+
+The user installed the previously verified Mozilla Firefox 162.0.2 arm64 APK to the TAB-A05-BA1 using the explicitly selected ADB serial `0M1W0165382`.
+
+Command result:
+`Performing Streamed Install`
+`Success`
+
+The APK had previously passed apksigner v2 verification; signer certificate SHA-256 matched Mozilla's published `org.mozilla.firefox` assetlinks fingerprint; package identity was `org.mozilla.firefox`, versionName `162.0.2`, minSdk 26.
+
+No evidence of changes to any other package or system partition. Browser app has not yet been launched and the package's installed state / browser intent resolution remain to be verified.
+
+Next read-only verification:
+- `pm path org.mozilla.firefox`
+- `dumpsys package org.mozilla.firefox` for version and user-0 install/enabled state
+- resolve ACTION_VIEW + CATEGORY_BROWSABLE + https URL for user 0
+- ensure HOME still resolves to Launcher3
+- ensure Dhizuku remains Device Owner
+No further changes until this baseline is confirmed.
