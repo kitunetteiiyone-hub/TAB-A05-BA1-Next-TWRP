@@ -1617,3 +1617,15 @@ The user installed the Homebrew cask `android-commandlinetools` successfully.
 - Firefox APK remains on the Mac only, not installed/transferred to the tablet.
 
 Next: list stable Build Tools packages using the Android CLI (with metrics disabled if supported), pick an available stable version, install that exact package only, then run `apksigner verify --verbose --print-certs` on the Firefox APK and compare package identity and signer fingerprint to the Mozilla-published `org.mozilla.firefox` certificate fingerprint. No tablet modification until the verification passes and user chooses to install.
+
+
+## Android CLI Build Tools list filter correction (2027-01-02)
+
+The first listing command was:
+`android --no-metrics sdk list --all 'build-tools/.*'`
+It returned no package matches. Current official Android CLI docs specify that the positional package pattern supports glob wildcards such as `platforms/*`, not regular-expression syntax. Therefore the empty result does not establish that no Build Tools packages are available; the previous filter was incorrect.
+
+Correct next read-only command:
+`android --no-metrics sdk list --all 'build-tools/*'`
+
+No SDK packages were installed or changed by the failed listing. Once the available stable Build Tools versions are visible, select one exact version and install only that package.
