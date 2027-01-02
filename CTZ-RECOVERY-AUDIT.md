@@ -1274,3 +1274,52 @@ Search the complete Package Manager dump for every requester/owner of the three 
 `jp.co.benesse.dcha.permission.ACCESS_SYSTEM`, and
 `jp.co.benesse.dcha.permission.STOP_SERVICE`.
 This determines whether any non-Benesse package (including retained utility packages) references these permissions. Continue to preserve Dhizuku, CPad, Launcher3, and the Panasonic updater.
+
+
+## Retained-package permission dependency checkpoint (2027-01-02)
+
+Read-only `dumpsys package` queries were made for Dhizuku, CPad Customize Tool, Launcher3, and the Panasonic touch-panel firmware updater.
+
+### Dhizuku and Launcher3
+
+- `com.rosan.dhizuku`: the filtered output showed no requested permissions block entries matching the Benesse custom permission names or the selected Android permissions.
+- `com.android.launcher3`: likewise, no matching Benesse custom permission request was shown.
+
+This is limited to the filtered excerpt; it is not a complete manifest or runtime dependency audit.
+
+### CPad Customize Tool
+
+For `com.saradabar.cpadcustomizetool`:
+
+- Installed at `/data/app`.
+- Package UID 10055.
+- Requests `jp.co.benesse.dcha.permission.ACCESS_SYSTEM`.
+- The package dump shows `ACCESS_SYSTEM: granted=true`.
+- It also shows `android.permission.WRITE_SECURE_SETTINGS: granted=true`.
+- `installerPackageName=jp.co.benesse.dcha.dchaservice`.
+- A `lastDisabledCaller: jp.co.benesse.dcha.dchaservice` field is present in the filtered output.
+
+The custom `ACCESS_SYSTEM` permission is declared by the residual `DchaService` package in Package Manager metadata. Therefore there is a concrete declared-permission relationship between retained CPad and DchaService. Removing the DchaService package definition from the image could affect permission resolution/grant behavior for CPad; the exact Android 9 behavior after a hypothetical image rebuild has not been tested. Keep DchaService on the physical-removal hold list while CPad is to be retained.
+
+The installer-package field is provenance metadata, not proof of a current runtime dependency. The meaning/context of `lastDisabledCaller` and which component state it records have not yet been established from the full package dump.
+
+### Panasonic touch-panel updater
+
+For `com.panasonic.sanyo.ts.touchpanelfwupdate`:
+
+- It is located under `/system/app/TouchpanelFwUpdate`.
+- It uses UID 1000 / `android.uid.system`.
+- The filtered dump shows several permissions as granted, including the Benesse custom `ACCESS_DATA`, and the custom runtime permission state includes Benesse permission names.
+
+Because this app shares the Android system UID, permission entries printed in a package dump can reflect shared-UID permission state and cannot automatically be attributed as permissions requested by the Panasonic package itself. The filtered excerpt did not include enough context to establish that Panasonic declares or functionally depends on any Benesse permission. Do not reclassify the Panasonic updater as a Benesse app, and do not remove or alter it.
+
+### Current consequence
+
+- Preserve Dhizuku and Launcher3; no Benesse custom permission request was visible in the filtered excerpt.
+- Preserve CPad; it explicitly requests the DchaService-defined `ACCESS_SYSTEM` permission and has it granted.
+- Preserve the Panasonic updater; its UID 1000 permission display is ambiguous and is not evidence of Benesse ownership/dependency by itself.
+- Keep all five residual Benesse APKs and the privileged-permission XML physically intact pending further read-only analysis.
+
+### Next read-only step
+
+Inspect the complete relevant CPad package-dump context around requested permissions, install permissions, per-user state, `lastDisabledCaller`, and enabled/disabled components. Inspect the Package Manager permission registry for the owners and protection levels of `ACCESS_DATA`, `ACCESS_SYSTEM`, and `STOP_SERVICE`. No package, permission, XML, or filesystem changes.
