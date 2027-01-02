@@ -1739,3 +1739,11 @@ Assessment:
 - No other package, policy, or system partition changes were indicated.
 
 Next step: user can launch Firefox from the ordinary app drawer and confirm first-run setup/UI appears. Do not change HOME default or disable the existing MtkBrowser; leave it untouched. After confirming Firefox starts, optionally test a low-risk public page. Note the Android 9 OS and old system WebView remain outdated; Firefox app updates do not upgrade the OS.
+
+
+## Firefox first launch success (2027-01-02)
+
+The user reported that Firefox launched successfully when invoked directly with:
+`adb -s 0M1W0165382 shell monkey -p org.mozilla.firefox 1`.
+
+This confirms the installed Firefox package can start on the TAB-A05-BA1 Android 9 build. The earlier observation remains: the user-facing app list appeared to show only Settings, so Firefox's launcher-icon visibility is unresolved. Do not modify Launcher3 or its defaults; next read-only inspect Firefox's exported MAIN/LAUNCHER activity resolution and package enabled state if needed. HOME remains Launcher3 and Dhizuku Device Owner remains preserved from the preceding verification. No other changes were reported.
