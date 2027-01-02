@@ -1382,3 +1382,21 @@ Accidental-launch assessment:
 - No package state or files were changed during this checkpoint.
 
 Practical priority: leave the residual files alone for now. The present state already reduces ordinary accidental-launch risk, while the recoverable storage gain from deleting these system files is very small. Continue only with checks that improve day-to-day usability or identify genuinely unnecessary user-data usage.
+
+
+## User-facing accidental-launch check (2027-01-02)
+
+Read-only package/launcher/widget checks returned:
+
+- `pm list packages --user 0 | grep -iE "benesse|dcha"`: no Benesse packages installed for user 0.
+- HOME resolver: `com.android.launcher3/.Launcher`, reported as the default.
+- MAIN + LAUNCHER activity query for user 0: no Benesse/Dcha activities returned.
+- `dumpsys appwidget` filtered for Benesse/Dcha: no matching widget references.
+
+Assessment: ordinary app-drawer and home-screen accidental launch risk is low in the current user-0 state. System APKs remain physically present, but no user-0 installed package or launcher activity was found. This is a current-state observation; it does not guarantee persistence after a factory reset/re-provisioning. Continue avoiding manual launch of Benesse Start/SetupWizard.
+
+No package, launcher, widget, permission, or filesystem state was changed.
+
+### Next read-only check
+
+Inspect Device Policy Manager state to verify the current Device Owner and active administrators, preserving Dhizuku. Do not invoke any DPM mutation command or remove/disable an administrator.
