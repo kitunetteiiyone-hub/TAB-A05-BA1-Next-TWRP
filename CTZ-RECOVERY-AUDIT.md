@@ -1652,3 +1652,17 @@ Next diagnostic (read-only):
 - Search likely SDK roots (`~/Library/Android/sdk`, `~/Library/Android`, `~/.android/sdk`, and Homebrew's `share/android-commandlinetools`) for `apksigner` and related files.
 - Do not reinstall Build Tools unless package listing shows it did not install.
 Firefox APK remains on Mac only; no tablet transfer or install.
+
+
+## Build Tools 37.0.0 and apksigner location confirmed (2027-01-02)
+
+The user's SDK inventory confirms:
+- `ANDROID_HOME` and `ANDROID_SDK_ROOT` are not set in the current shell.
+- Android CLI lists `build-tools/37.0.0` as Installed.
+- SDK root used for the package is `/Users/mituba1/Library/Android/sdk`.
+- Executable `/Users/mituba1/Library/Android/sdk/build-tools/37.0.0/apksigner` exists.
+- Its JAR is `/Users/mituba1/Library/Android/sdk/build-tools/37.0.0/lib/apksigner.jar`.
+
+The previous search under the Homebrew Command-line Tools cask root was simply pointed at the wrong SDK root. No additional install is needed.
+
+Next: execute the discovered apksigner against `~/Downloads/Firefox-162.0.2-arm64.apk` using `verify --verbose --print-certs`; separately inspect the APK application ID using Build Tools `aapt dump badging` (or apkanalyzer). Compare the signer SHA-256 to Mozilla's official `org.mozilla.firefox` assetlinks certificate fingerprint recorded earlier. No tablet install/transfer yet.
