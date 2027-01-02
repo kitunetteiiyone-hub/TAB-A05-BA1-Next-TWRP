@@ -1092,3 +1092,36 @@ The live root is confirmed as dm-0. The `on fs` vendor `mount_all` call cannot b
 
 Do not repeat the blocked `/proc/device-tree/firmware/android/*` reads. Check whether the alternate kernel-exported path `/sys/firmware/devicetree/base/firmware/android` is visible to the existing shell, and inspect only directory metadata / node names if readable. Also inspect `/system/etc/init` (not just `/system/etc/init/hw/init.rc`) and the exact `on fs` section of the currently active `init.mt8168.rc`. If the alternate Device Tree path is also denied, record the boundary and move on to static comparison against the kernel/DTB and build artifacts already available; do not attempt to bypass permissions.
 
+
+## Static FDT/DTBO inspection from CI #59 artifact (2027-01-02)
+
+The CI #59 artifact ZIP (artifact ID `18401925949`) was downloaded and its `recovery.img` was inspected locally without interacting with the tablet. The extracted image hash matched the recorded SHA-256 `d02d5661047d06bdfeae129bde2ece9b54cf75cd8e8d0588862c29df12f8f947`; image size remains exactly 16,777,216 bytes.
+
+### Embedded base FDT
+
+- The embedded base FDT was located at image offset 8,316,082 and its header reports a total size of 67,064 bytes.
+- The base FDT contains `/firmware/android/fstab` with `compatible = "android,fstab"`, but that node has no child fstab entry nodes and no fstab entry properties in the parsed blob.
+- The base FDT contains `/firmware/android/vbmeta` with `compatible = "android,vbmeta"` and `parts = "vbmeta,boot,system,vendor,recovery"`.
+- The base FDT `/chosen/bootargs` string contains `console=tty0 console=ttyS0,921600n1 earlycon=uart8250,mmio32,0x11002000 vmalloc=496M androidboot.hardware=mt8168 firmware_class.path=/vendor/firmware loop.max_part=7`. This is the base FDT property in the recovery artifact; bootloader-appended or modified live boot arguments were not observed.
+
+### Embedded recovery DTBO
+
+- The recovery DTBO FDT was located at image offset 16,562,240 and its total FDT size is 101,453 bytes.
+- The overlay contains one fragment targeting the base FDT's `fstab` phandle. Its `__overlay__` adds a `vendor` entry with `compatible = "android,vendor"`, `dev = "/dev/block/platform/soc/11230000.mmc/by-name/vendor"`, `type = "ext4"`, `mnt_flags = "ro"`, and `fsmgr_flags = "wait,avb"`.
+- No `system` fstab entry is added by this recovery DTBO fragment. This explains the vendor AVB fstab entry in this recovery artifact, but does not reveal the normal-boot root mapping.
+- The recovery BoardConfig kernel command line includes `androidboot.selinux=permissive`, `androidboot.vbmeta.invalidate_on_error=no`, and `androidboot.veritymode=ignore_corruption`. These are Recovery build settings and must not be confused with the live Android properties, which report locked/green and `veritymode=enforcing`. This difference is another reason the recovery image must not be flashed or treated as a normal-boot configuration.
+
+### Evidence boundary
+
+The tracked `prebuilt/kernel` is recorded in the README/audit as byte-for-byte matching the embedded stock kernel segment. The CI recovery image also embeds the tracked recovery DTBO. This provides a static view of the tracked kernel FDT and recovery DTBO pair, not a direct read of the bootloader's live, possibly modified runtime FDT or the current contents of the physical DTBO partition. The `/proc` and `/sys` Device Tree fstab/vbmeta nodes on the running tablet remain inaccessible to the ADB shell.
+
+Therefore:
+- The FDT's vbmeta partition list and the recovery DTBO's vendor `wait,avb` entry are confirmed at artifact/static level.
+- The normal-boot root mount is confirmed as dm-0 by mountinfo/stat.
+- The mapping from dm-0 to `mmcblk0p28`, the normal-boot AVB/dm-verity target type, and any runtime system fstab entry remain unresolved.
+- Do not infer that the recovery DTBO's vendor-only fstab overlay is the complete live normal-boot Device Tree configuration.
+- No device boot, flash, remount, file deletion, or partition operation was performed.
+
+### Next analysis
+
+Compare the tracked original `prebuilt/dtbo.img` and kernel blobs against the extracted artifact payloads where available, and review the Android 9 first-stage mount implementation against this device's documented boot sequence. Keep all device-side work read-only; do not attempt to bypass the sysfs/Device Tree permission boundary.
