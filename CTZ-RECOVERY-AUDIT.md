@@ -1241,3 +1241,36 @@ Interpretation limits:
 - The allowlist file proves package-name references remain in the product permission configuration. The specific permission names and XML policy details have not yet been inspected. Do not infer which grants it contains from the filename or package entries alone.
 
 Next read-only step: display `/system/product/etc/permissions/privapp-permissions-benesse.xml` in full and review the exact permission entries. Do not edit or remove the XML, alter package state, or delete APKs. Maintain current bootloader/AVB state and all existing preservation constraints.
+
+
+## Benesse privileged permission allowlist contents checkpoint (2027-01-02)
+
+The full contents of `/system/product/etc/permissions/privapp-permissions-benesse.xml` were displayed read-only.
+
+The file has two package blocks:
+
+### `jp.co.benesse.dcha.dchaservice`
+
+The XML lists these privileged permissions:
+`INSTALL_PACKAGES`, `CHANGE_COMPONENT_ENABLED_STATE`, `MASTER_CLEAR`, `SET_TIME_ZONE`, `MANAGE_USB`, `BATTERY_STATS`, `PACKAGE_USAGE_STATS`, `MOUNT_UNMOUNT_FILESYSTEMS`, `TETHER_PRIVILEGED`, `WRITE_SECURE_SETTINGS`, `MOVE_PACKAGE`, `BLUETOOTH_PRIVILEGED`, `SET_TIME`, `WRITE_APN_SETTINGS`, `MANAGE_USERS`, `CHANGE_CONFIGURATION`, `USER_ACTIVITY`, `REBOOT`, `MANAGE_DEVICE_ADMINS`, `OVERRIDE_WIFI_CONFIG`, `FORCE_STOP_PACKAGES`, `ACCESS_NOTIFICATIONS`, `STATUS_BAR`, and `DELETE_PACKAGES`.
+
+### `jp.co.benesse.dcha.systemsettings`
+
+The XML lists:
+`MASTER_CLEAR`, `BATTERY_STATS`, `WRITE_APN_SETTINGS`, and `REBOOT`.
+
+### Interpretation
+
+This confirms the product image retains an explicit privileged-permission allowlist for the two Benesse packages that use Android system UID 1000 and are marked privileged product apps. The permissions include sensitive device-management capabilities (for example, package installation/deletion, factory reset, reboot, user/device-admin management, USB management, secure settings, and filesystem mount management).
+
+The XML documents configured allowlist entries. It does not, by itself, prove that either package is currently running or that every listed permission is actively usable while the package is `installed=false` for user 0. Also, `dumpsys package` lists a large set of permissions associated with the shared `android.uid.system` UID; those grants must not all be attributed uniquely to either Benesse package. Keep XML entries, manifest requests, shared-UID grants, and per-user install state as separate facts.
+
+No XML edits, permission changes, package changes, or filesystem writes were performed.
+
+### Next read-only dependency check
+
+Search the complete Package Manager dump for every requester/owner of the three custom permissions:
+`jp.co.benesse.dcha.permission.ACCESS_DATA`,
+`jp.co.benesse.dcha.permission.ACCESS_SYSTEM`, and
+`jp.co.benesse.dcha.permission.STOP_SERVICE`.
+This determines whether any non-Benesse package (including retained utility packages) references these permissions. Continue to preserve Dhizuku, CPad, Launcher3, and the Panasonic updater.
