@@ -1223,3 +1223,21 @@ Scope limitation: this search did not include `/system/product/etc`, `/odm/etc`,
 Keep all five APKs physically intact for now. Treat `DchaSystemSettings` and `DchaService` as highest-caution items because they are privileged packages assigned the Android system UID. Treat `DchaDataBox` as a permission/provider dependency point, not as a standalone removable utility. The setup wizard and Sbox also participate in Benesse-specific permission/shared-UID relationships.
 
 Next read-only check: inspect current process/service/provider runtime state for Benesse components, and extend the text configuration search to `/system/product/etc` (plus `/odm/etc` if present). Do not disable, uninstall, alter permissions, or delete any additional package as part of this checkpoint.
+
+
+## Runtime process/service/provider and product permission allowlist checkpoint (2027-01-02)
+
+A read-only query was run against the connected device:
+
+- `ps -A | grep -iE "benesse|dcha"`: no matching process lines.
+- `dumpsys activity services` filtered for `jp.co.benesse` / `dcha`: no matching output.
+- `dumpsys activity providers` filtered for the same patterns: no matching output.
+- Recursive literal-text search under `/system/product/etc` and `/odm/etc`:
+  - `/system/product/etc` exists and the only displayed match was `/system/product/etc/permissions/privapp-permissions-benesse.xml`, with entries naming `jp.co.benesse.dcha.dchaservice` and `jp.co.benesse.dcha.systemsettings`.
+  - `/odm/etc` produced no matching output (the command did not separately establish whether it is absent, inaccessible, or simply contains no matching text).
+
+Interpretation limits:
+- Empty filtered process/service/provider output means no matching entries were observed by these commands at that time. It does not establish that the components have never run, that there are no indirect references, or that every possible Android service registry was checked.
+- The allowlist file proves package-name references remain in the product permission configuration. The specific permission names and XML policy details have not yet been inspected. Do not infer which grants it contains from the filename or package entries alone.
+
+Next read-only step: display `/system/product/etc/permissions/privapp-permissions-benesse.xml` in full and review the exact permission entries. Do not edit or remove the XML, alter package state, or delete APKs. Maintain current bootloader/AVB state and all existing preservation constraints.
